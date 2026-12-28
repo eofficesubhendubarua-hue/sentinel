@@ -13,7 +13,7 @@ const PROVIDERS = {
             { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash (Fast, Multimodal)" },
             { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro (Advanced)" }
         ],
-        url: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        url: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     },
     groq: {
         name: "Groq (Ultra-Fast)",
@@ -360,10 +360,13 @@ async function fetchGemini(apiKey, modelName, text, imgB64, imgMime) {
         };
     }
 
-    const url = PROVIDERS.gemini.url.replace("{model}", modelName).replace("{key}", apiKey);
+    const url = PROVIDERS.gemini.url.replace("{model}", modelName);
     const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+        },
         body: JSON.stringify(requestBody)
     });
 
