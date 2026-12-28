@@ -1348,7 +1348,7 @@ function generateHTML(briefing, buildTime) {
             <p style="margin-bottom: 15px; font-size: 13px; color: var(--text-muted);">To keep the dashboard 100% free, enter your keys below. The system automatically routes to the right key based on the model you select.</p>
             
             <label style="font-size: 12px; font-weight: bold; color: var(--primary);">Google Gemini (aistudio.google.com)</label>
-            <input type="password" id="key-gemini" placeholder="AIzaSy..." style="margin-bottom: 10px;">
+            <input type="password" id="key-gemini" placeholder="AQ... or AIzaSy..." style="margin-bottom: 10px;">
             
             <label style="font-size: 12px; font-weight: bold; color: var(--primary);">Groq (console.groq.com/keys)</label>
             <input type="password" id="key-groq" placeholder="gsk_..." style="margin-bottom: 10px;">
