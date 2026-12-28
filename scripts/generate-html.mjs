@@ -1035,7 +1035,7 @@ function generateHTML(briefing, buildTime) {
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800;900&family=Share+Tech+Mono&family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css?v=2.5">
     <link rel="stylesheet" href="css/simulator.css?v=1.0">
-    <link rel="stylesheet" href="css/terminal-pro.css?v=2.0">
+    <link rel="stylesheet" href="css/terminal-pro.css?v=1.0">
     
     <!-- Firebase SDK (Compat) -->
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
