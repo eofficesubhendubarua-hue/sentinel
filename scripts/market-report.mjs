@@ -219,34 +219,41 @@ async function cacheAllCharts() {
   
   console.log(`📊 Found ${allTickers.length} unique symbols to pre-cache.`);
   
-  // Sequential batch processing to prevent Yahoo Finance block
-  const batchSize = 5;
+  // Resilient batched processing with retry + query2 fallback to eliminate Yahoo 429 gaps in CI
+  const batchSize = 3;
+  const fetchChartWithFallback = async (sym) => {
+    const hosts = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      for (const host of hosts) {
+        try {
+          const url = `https://${host}/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=1y&events=div,split`;
+          const res = await fetch(url, {
+            headers: {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+            }
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.chart && json.chart.result) {
+              writeFileSync(join(CHARTS_DIR, `${sym}.json`), JSON.stringify(json), "utf-8");
+              return true;
+            }
+          }
+        } catch (_) {}
+      }
+      await new Promise(r => setTimeout(r, 400));
+    }
+    return false;
+  };
+
+  let fetchedOk = 0;
   for (let i = 0; i < allTickers.length; i += batchSize) {
     const batch = allTickers.slice(i, i + batchSize);
-    await Promise.all(batch.map(async sym => {
-      try {
-        const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=1y&events=div,split`;
-        const res = await fetch(url, {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-          }
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json && json.chart && json.chart.result) {
-            writeFileSync(join(CHARTS_DIR, `${sym}.json`), JSON.stringify(json), "utf-8");
-          }
-        } else {
-          console.warn(`⚠️ Failed to fetch chart data for ${sym}: Status ${res.status}`);
-        }
-      } catch (err) {
-        console.error(`❌ Error fetching chart for ${sym}:`, err.message);
-      }
-    }));
-    // Small delay between batches
-    await new Promise(r => setTimeout(r, 100));
+    const results = await Promise.all(batch.map(sym => fetchChartWithFallback(sym)));
+    fetchedOk += results.filter(Boolean).length;
+    await new Promise(r => setTimeout(r, 250));
   }
-  console.log("✅ All chart data successfully cached!");
+  console.log(`✅ Chart cache complete: ${fetchedOk}/${allTickers.length} refreshed live.`);
 }
 
 function calcSMA(arr, n) {
@@ -502,7 +509,39 @@ function buildTerminalSnapshot() {
     });
   }
 
-  // Compute Tickertape-style Market Mood Index across Nifty 50 stocks + India VIX + ^NSEI
+    // Merge with previous snapshot so transient Yahoo 429s never drop symbols
+    const prevSnapshotPath = join(PUBLIC_DIR, "data", "terminal-snapshot.json");
+    if (existsSync(prevSnapshotPath)) {
+      try {
+        const prevSnap = JSON.parse(readFileSync(prevSnapshotPath, "utf-8"));
+        const existingSyms = new Set(assets.map(a => a.s));
+        for (const oldA of (prevSnap.assets || [])) {
+          if (!existingSyms.has(oldA.s)) {
+            assets.push(oldA);
+          }
+        }
+      } catch (_) {}
+    }
+
+    const SECTOR_MAP = {
+      "HDFCBANK": "Financials", "ICICIBANK": "Financials", "SBIN": "Financials", "AXISBANK": "Financials", "KOTAKBANK": "Financials", "INDUSINDBK": "Financials", "BAJFINANCE": "Financials", "BAJAJFINSV": "Financials", "SBILIFE": "Financials", "HDFCLIFE": "Financials", "SHRIRAMFIN": "Financials", "JIOFIN": "Financials", "JPM": "Financials", "BAC": "Financials", "BRK-B": "Financials", "V": "Financials", "MA": "Financials",
+      "TCS": "IT & Tech", "INFY": "IT & Tech", "HCLTECH": "IT & Tech", "WIPRO": "IT & Tech", "TECHM": "IT & Tech", "AAPL": "IT & Tech", "MSFT": "IT & Tech", "NVDA": "IT & Tech", "GOOGL": "IT & Tech", "META": "IT & Tech", "AMD": "IT & Tech", "AVGO": "IT & Tech", "ADBE": "IT & Tech", "CRM": "IT & Tech", "NFLX": "IT & Tech", "MON100": "IT & Tech", "MAFANG": "IT & Tech", "QQQ": "IT & Tech",
+      "RELIANCE": "Energy & Oil", "BPCL": "Energy & Oil", "COALINDIA": "Energy & Oil", "NTPC": "Energy & Oil", "POWERGRID": "Energy & Oil", "XOM": "Energy & Oil", "CVX": "Energy & Oil",
+      "SUNPHARMA": "Healthcare", "CIPLA": "Healthcare", "DRREDDY": "Healthcare", "DIVISLAB": "Healthcare", "APOLLOHOSP": "Healthcare", "LLY": "Healthcare", "UNH": "Healthcare", "JNJ": "Healthcare", "ABBV": "Healthcare", "MRK": "Healthcare",
+      "M&M": "Auto & EV", "MARUTI": "Auto & EV", "EICHERMOT": "Auto & EV", "HEROMOTOCO": "Auto & EV", "TMPV": "Auto & EV", "TMCV": "Auto & EV", "TSLA": "Auto & EV",
+      "HINDUNILVR": "FMCG & Retail", "ITC": "FMCG & Retail", "BRITANNIA": "FMCG & Retail", "NESTLEIND": "FMCG & Retail", "TITAN": "FMCG & Retail", "ASIANPAINT": "FMCG & Retail", "AMZN": "FMCG & Retail", "WMT": "FMCG & Retail", "COST": "FMCG & Retail", "HD": "FMCG & Retail", "PG": "FMCG & Retail", "KO": "FMCG & Retail", "PEP": "FMCG & Retail", "ZOMATO": "FMCG & Retail",
+      "TATASTEEL": "Metals", "JSWSTEEL": "Metals", "HINDALCO": "Metals", "JINDALSTEL": "Metals", "ULTRACEMCO": "Materials", "GRASIM": "Materials",
+      "LT": "Infra & Defence", "ADANIENT": "Infra & Defence", "ADANIPORTS": "Infra & Defence", "BEL": "Infra & Defence", "HAL": "Infra & Defence",
+      "BHARTIARTL": "Telecom",
+      "GOLDBEES": "Commodities", "SILVERBEES": "Commodities", "GLD": "Commodities", "SLV": "Commodities", "GC=F": "Commodities",
+      "BTC-USD": "Crypto"
+    };
+    for (const a of assets) {
+      const bare = a.s.replace(/\.(NS|BO)$/, "");
+      a.sec = a.t === "INDEX" ? "Index" : (SECTOR_MAP[bare] || SECTOR_MAP[a.s] || "Diversified");
+    }
+
+    // Compute Tickertape-style Market Mood Index across Nifty 50 stocks + India VIX + ^NSEI
   const inStocks = assets.filter(a => a.mkt === "IN" && a.t === "STOCK" && a.s.endsWith(".NS"));
   const vixAsset = assets.find(a => a.s === "^INDIAVIX");
   const niftyAsset = assets.find(a => a.s === "^NSEI");
@@ -549,7 +588,51 @@ function buildTerminalSnapshot() {
 
   mkdirSync(join(PUBLIC_DIR, "data"), { recursive: true });
   writeFileSync(join(PUBLIC_DIR, "data", "terminal-snapshot.json"), JSON.stringify(snapshot), "utf-8");
-  console.log(`✅ Terminal snapshot written: ${assets.length} assets, Mood=${moodScore} (${moodLabel})`);
+
+  // Publish MCP-ready static REST API v1 endpoints (zero auth, zero cost, forever)
+  const apiDir = join(PUBLIC_DIR, "api", "v1");
+  mkdirSync(apiDir, { recursive: true });
+  const compactRows = assets.map(({ dt, cl, mo, ...rest }) => rest);
+  const topGainers = [...compactRows].filter(a => a.t === "STOCK").sort((a, b) => b.d1 - a.d1).slice(0, 10);
+  const topLosers = [...compactRows].filter(a => a.t === "STOCK").sort((a, b) => a.d1 - b.d1).slice(0, 10);
+  const topQuantScore = [...compactRows].filter(a => a.t === "STOCK").sort((a, b) => b.sc - a.sc).slice(0, 10);
+  const oversoldList = [...compactRows].filter(a => a.t === "STOCK" && a.rsi !== null && a.rsi < 40).sort((a, b) => a.rsi - b.rsi).slice(0, 10);
+
+  writeFileSync(join(apiDir, "market-summary.json"), JSON.stringify({
+    apiVersion: "1.0",
+    generatedAt: snapshot.generatedAt,
+    count: snapshot.count,
+    mood: snapshot.mood,
+    benchmarks: compactRows.filter(a => a.t === "INDEX"),
+    topGainers,
+    topLosers,
+    topQuantScore,
+    oversold: oversoldList
+  }, null, 2), "utf-8");
+
+  writeFileSync(join(apiDir, "screener.json"), JSON.stringify({
+    apiVersion: "1.0",
+    generatedAt: snapshot.generatedAt,
+    count: compactRows.length,
+    assets: compactRows
+  }), "utf-8");
+
+  writeFileSync(join(apiDir, "openapi.json"), JSON.stringify({
+    openapi: "3.1.0",
+    info: {
+      title: "SENTINEL Intelligence & Quant Public API",
+      version: "1.0.0",
+      description: "Read-only static JSON intelligence feeds refreshed automatically every 30 minutes on GitHub Pages. Free forever, zero authentication required — MCP & AI-agent ready."
+    },
+    servers: [{ url: "https://eofficesubhendubarua-hue.github.io/sentinel/api/v1" }],
+    paths: {
+      "/briefing.json": { get: { summary: "Latest aggregated news briefing across 17 intelligence categories", responses: { "200": { description: "JSON briefing payload" } } } },
+      "/market-summary.json": { get: { summary: "Live Market Mood Index, breadth, benchmark indices, top gainers/losers/momentum/oversold", responses: { "200": { description: "Market telemetry summary" } } } },
+      "/screener.json": { get: { summary: "Full multi-factor screener metrics for all cached NSE/BSE/US equities, ETFs & indices", responses: { "200": { description: "Compact asset screener table" } } } }
+    }
+  }, null, 2), "utf-8");
+
+  console.log(`✅ Terminal snapshot (${assets.length} assets) + API v1 endpoints written. Mood=${moodScore} (${moodLabel})`);
 }
 
 async function generateAllReports() {
