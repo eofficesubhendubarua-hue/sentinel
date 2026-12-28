@@ -58,6 +58,24 @@ const LIVE_CHANNELS = {
 };
 
 // ─── Multi-Source Failover Engine ──────────────────────────
+function escBroadcast(str) {
+    return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function isSafeStreamUrl(u) {
+    try {
+        const parsed = new URL(u);
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+        return false;
+    }
+}
+
 // FIFA World Cup 2026 — Live IPTV Broadcast Sources (verified working)
 // Alkass (Qatar) = Official FIFA WC 2026 broadcaster for Arab World
 // DD Sports (India) = Official free-to-air for select matches
@@ -541,8 +559,8 @@ function switchFIFASelectedMatch(matchId) {
     // Update scorers
     const homeScorersEl = document.getElementById("fifa-scorers-home");
     const awayScorersEl = document.getElementById("fifa-scorers-away");
-    if (homeScorersEl) homeScorersEl.innerHTML = match.scorersHome.map(s => `<span>${s}</span>`).join("<br>");
-    if (awayScorersEl) awayScorersEl.innerHTML = match.scorersAway.map(s => `<span>${s}</span>`).join("<br>");
+    if (homeScorersEl) homeScorersEl.innerHTML = match.scorersHome.map(s => `<span>${escBroadcast(s)}</span>`).join("<br>");
+    if (awayScorersEl) awayScorersEl.innerHTML = match.scorersAway.map(s => `<span>${escBroadcast(s)}</span>`).join("<br>");
 
     // Update stats
     const statsPossEl = document.getElementById("fifa-stat-possession");
@@ -561,7 +579,7 @@ function switchFIFASelectedMatch(matchId) {
         match.commentary.forEach(text => {
             const li = document.createElement("div");
             li.className = "commentary-item";
-            li.innerHTML = `<span class="commentary-time">[${new Date().toLocaleTimeString('en-IN', { hour12: false })}]</span> ${text}`;
+            li.innerHTML = `<span class="commentary-time">[${new Date().toLocaleTimeString('en-IN', { hour12: false })}]</span> ${escBroadcast(text)}`;
             commentaryList.appendChild(li);
         });
     }
@@ -588,7 +606,7 @@ function addFIFACommentary(text) {
 
     const li = document.createElement("div");
     li.className = "commentary-item";
-    li.innerHTML = `<span class="commentary-time">[${new Date().toLocaleTimeString('en-IN', { hour12: false })}]</span> ${text}`;
+    li.innerHTML = `<span class="commentary-time">[${new Date().toLocaleTimeString('en-IN', { hour12: false })}]</span> ${escBroadcast(text)}`;
     list.prepend(li);
 
     // Limit log size to 30 items
@@ -922,7 +940,7 @@ function addCricketCommentary(text) {
 
     const li = document.createElement("div");
     li.className = "commentary-item";
-    li.innerHTML = `<span class="commentary-time">[${new Date().toLocaleTimeString('en-IN', { hour12: false })}]</span> ${text}`;
+    li.innerHTML = `<span class="commentary-time">[${new Date().toLocaleTimeString('en-IN', { hour12: false })}]</span> ${escBroadcast(text)}`;
     list.prepend(li);
 
     if (list.children.length > 30) {
@@ -947,14 +965,14 @@ function injectCustomIPTV(type) {
     if (!input || !consoleEl) return;
 
     const url = input.value.trim();
-    if (!url) {
+    if (!url || !isSafeStreamUrl(url)) {
         consoleEl.style.display = 'block';
-        consoleEl.innerHTML = `<span style="color: #ff5555;">[ERROR] DECRYPTION FAILED: NO INPUT URL SPECIFIED. Please paste a valid .m3u8 stream URL.</span>`;
+        consoleEl.innerHTML = `<span style="color: #ff5555;">[ERROR] DECRYPTION FAILED: INVALID OR UNSAFE URL. Please paste a valid http(s):// .m3u8 stream URL.</span>`;
         return;
     }
 
     consoleEl.style.display = 'block';
-    consoleEl.innerHTML = `[SYS] INITIALIZING QUANTUM FEED DECRYPTOR FOR: ${url}\n`;
+    consoleEl.textContent = `[SYS] INITIALIZING QUANTUM FEED DECRYPTOR FOR: ${url}\n`;
 
     const logs = [
         `[SYS] RESOLVING DNS AND INITIALIZING PROXY ROUTER...`,
