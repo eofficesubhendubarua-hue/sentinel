@@ -140,8 +140,8 @@
   if (isNetlify || isVercel) {
     PROXY_BASES.push('');
   } else {
-    PROXY_BASES.push(DEFAULT_VERCEL);
     PROXY_BASES.push(DEFAULT_NETLIFY);
+    PROXY_BASES.push(DEFAULT_VERCEL);
   }
   const PROXY_BASE = PROXY_BASES[0] || '';
 
@@ -1543,11 +1543,11 @@
     // 1. Executive Summary Narrative
     let execSummaryText = "";
     if (convictionScore >= 8) {
-      execSummaryText = `SENTINEL Quant identifies **${fund.longName || chartData.fullName}** as a high-alpha institutional-grade candidate. The asset exhibits robust business moats (QGLP Quality) and strong earnings momentum. Capital allocation history is highly efficient, and current valuations offer a comfortable margin of safety relative to growth velocity. Under modern stress-testing models, the asset displays high resilience, making it a viable long-term wealth compounder.`;
+      execSummaryText = `SENTINEL Quant identifies <strong>${fund.longName || chartData.fullName}</strong> as a high-alpha institutional-grade candidate. The asset exhibits robust business moats (QGLP Quality) and strong earnings momentum. Capital allocation history is highly efficient, and current valuations offer a comfortable margin of safety relative to growth velocity. Under modern stress-testing models, the asset displays high resilience, making it a viable long-term wealth compounder.`;
     } else if (convictionScore >= 5) {
-      execSummaryText = `SENTINEL Quant maintains a neutral-to-constructive stance on **${fund.longName || chartData.fullName}**. The asset exhibits solid operating core metrics, but high valuation multiples or moderate earnings growth velocity (QGLP Longevity risk) limit immediate upside. Volatility indicators suggest entering an accumulation phase rather than aggressive buy triggers. Recommended as a defensive portfolio anchor.`;
+      execSummaryText = `SENTINEL Quant maintains a neutral-to-constructive stance on <strong>${fund.longName || chartData.fullName}</strong>. The asset exhibits solid operating core metrics, but high valuation multiples or moderate earnings growth velocity (QGLP Longevity risk) limit immediate upside. Volatility indicators suggest entering an accumulation phase rather than aggressive buy triggers. Recommended as a defensive portfolio anchor.`;
     } else {
-      execSummaryText = `SENTINEL Quant flags **${fund.longName || chartData.fullName}** as a capital-destruction risk under current conditions. High valuation relative to historical earnings velocity, combined with leverage and operating margins compression, suggest an institutional value trap. Alternative data proxies show weakening market position, and stress tests indicate high sensitivity to macro interest rate shocks.`;
+      execSummaryText = `SENTINEL Quant flags <strong>${fund.longName || chartData.fullName}</strong> as a capital-destruction risk under current conditions. High valuation relative to historical earnings velocity, combined with leverage and operating margins compression, suggest an institutional value trap. Alternative data proxies show weakening market position, and stress tests indicate high sensitivity to macro interest rate shocks.`;
     }
 
     // 2. Factor Exposures
@@ -1580,11 +1580,11 @@
     let forensicSummary = "";
     if (fcfYield !== null) {
       if (parseFloat(fcfYield) > 5) {
-        forensicSummary = `High-efficiency cash generator. Free Cash Flow Yield sits at **${fcfYield}%**, indicating strong earnings backing and minimal cash-to-net-profit divergence. Clean forensic filters (Beneish M-Score simulation).`;
+        forensicSummary = `High-efficiency cash generator. Free Cash Flow Yield sits at <strong>${fcfYield}%</strong>, indicating strong earnings backing and minimal cash-to-net-profit divergence. Clean forensic filters (Beneish M-Score simulation).`;
       } else if (parseFloat(fcfYield) > 0) {
-        forensicSummary = `Moderate cash generation. FCF Yield at **${fcfYield}%**. CapEx investments are consuming operating cash flow, but capital allocation remains sustainable.`;
+        forensicSummary = `Moderate cash generation. FCF Yield at <strong>${fcfYield}%</strong>. CapEx investments are consuming operating cash flow, but capital allocation remains sustainable.`;
       } else {
-        forensicSummary = `Negative FCF yield (**${fcfYield}%**). High capital-intensive operations or inventory accumulation. Divergence flagged between Net profit and cash flow.`;
+        forensicSummary = `Negative FCF yield (<strong>${fcfYield}%</strong>). High capital-intensive operations or inventory accumulation. Divergence flagged between Net profit and cash flow.`;
       }
     } else {
       forensicSummary = `Cash flow statement data is partially resolved. Operating cash flow to EBITDA conversion remains standard for ${fund.industry || 'global'} sector peers.`;
@@ -1592,7 +1592,7 @@
 
     let operatingLeverageText = "";
     if (fund.operatingMargins) {
-      operatingLeverageText = `Operating margin stands at **${(fund.operatingMargins * 100).toFixed(1)}%** (Gross: ${fund.grossMargins ? (fund.grossMargins * 100).toFixed(1) + '%' : '—'}). ${fund.operatingMargins > 0.15 ? 'Strong operating leverage: high fixed-cost coverage ensures asymmetric, explosive profit expansion on marginal revenue gains.' : 'Standard leverage: margins are tied to variable/commodity inputs, presenting limited asymmetric upside.'}`;
+      operatingLeverageText = `Operating margin stands at <strong>${(fund.operatingMargins * 100).toFixed(1)}%</strong> (Gross: ${fund.grossMargins ? (fund.grossMargins * 100).toFixed(1) + '%' : '—'}). ${fund.operatingMargins > 0.15 ? 'Strong operating leverage: high fixed-cost coverage ensures asymmetric, explosive profit expansion on marginal revenue gains.' : 'Standard leverage: margins are tied to variable/commodity inputs, presenting limited asymmetric upside.'}`;
     } else {
       operatingLeverageText = `Operating leverage remains moderate. Cost structures conform to sectoral benchmarks with standard operational constraints.`;
     }

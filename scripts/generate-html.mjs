@@ -163,6 +163,7 @@ function generateHTML(briefing, buildTime) {
   // ─── Market Intelligence Hub ─────────────────────────────
   const marketWidget = `
             <section class="category-section market-widget-section" id="section-market-tools">
+                <div id="sentinel-terminal-root" class="tp-terminal-mount"></div>
                 <div class="section-header">
                     <h2>📊 Market Intelligence Hub — Stocks, MF, ETF & Screener</h2>
                 </div>
@@ -379,7 +380,7 @@ function generateHTML(briefing, buildTime) {
                     <h3 class="market-sub-title">🔍 Stock Screeners — Deep Analysis (FREE)</h3>
                     <div class="market-links">
                         <a href="https://www.screener.in/" target="_blank" rel="noopener noreferrer" class="market-link-card screener-card"><span class="market-icon">🔬</span><span class="market-name">Screener.in</span><span class="market-desc">Indian fundamentals — PE, ROCE, profit</span></a>
-                        <a href="https://www.screener.in/screens/71/rising-stars/" target="_blank" rel="noopener noreferrer" class="market-link-card screener-card"><span class="market-icon">⭐</span><span class="market-name">Rising Stars</span><span class="market-desc">High growth, low debt stocks</span></a>
+                        <a href="https://www.screener.in/explore/" target="_blank" rel="noopener noreferrer" class="market-link-card screener-card"><span class="market-icon">⭐</span><span class="market-name">Explore Screens</span><span class="market-desc">Curated high-growth & quality screens</span></a>
                         <a href="https://finviz.com/screener.ashx" target="_blank" rel="noopener noreferrer" class="market-link-card screener-card"><span class="market-icon">🇺🇸</span><span class="market-name">Finviz Screener</span><span class="market-desc">US stocks — PE, EPS, insider trades</span></a>
                         <a href="https://finviz.com/map.ashx" target="_blank" rel="noopener noreferrer" class="market-link-card screener-card"><span class="market-icon">🗺️</span><span class="market-name">S&P 500 Heatmap</span><span class="market-desc">Visual market overview at a glance</span></a>
                         <a href="https://finance.yahoo.com/screener/" target="_blank" rel="noopener noreferrer" class="market-link-card screener-card"><span class="market-icon">📊</span><span class="market-name">Yahoo Screener</span><span class="market-desc">Global stocks, 100+ filters</span></a>
@@ -396,7 +397,7 @@ function generateHTML(briefing, buildTime) {
                         <a href="https://www.morningstar.in/mutualfunds/default.aspx" target="_blank" rel="noopener noreferrer" class="market-link-card mf-card"><span class="market-icon">🌟</span><span class="market-name">Morningstar India</span><span class="market-desc">Star ratings, risk analysis</span></a>
                         <a href="https://www.amfiindia.com/net-asset-value/nav-history" target="_blank" rel="noopener noreferrer" class="market-link-card mf-card"><span class="market-icon">📋</span><span class="market-name">AMFI NAV Data</span><span class="market-desc">Official NAV for ALL Indian MFs</span></a>
                         <a href="https://www.moneycontrol.com/mutual-funds/" target="_blank" rel="noopener noreferrer" class="market-link-card mf-card"><span class="market-icon">💰</span><span class="market-name">MC Mutual Funds</span><span class="market-desc">Compare, SIP returns, top funds</span></a>
-                        <a href="https://www.tickertape.in/mutual-funds/screener" target="_blank" rel="noopener noreferrer" class="market-link-card mf-card"><span class="market-icon">🎯</span><span class="market-name">MF Screener</span><span class="market-desc">Expense ratio, AUM, returns</span></a>
+                        <a href="https://www.tickertape.in/screener/mutual-fund" target="_blank" rel="noopener noreferrer" class="market-link-card mf-card"><span class="market-icon">🎯</span><span class="market-name">MF Screener</span><span class="market-desc">Expense ratio, AUM, returns</span></a>
                         <a href="https://www.etmoney.com/mutual-funds" target="_blank" rel="noopener noreferrer" class="market-link-card mf-card"><span class="market-icon">📱</span><span class="market-name">ET Money</span><span class="market-desc">Zero-commission MF, tax analysis</span></a>
                     </div>
                 </div>
@@ -415,7 +416,7 @@ function generateHTML(briefing, buildTime) {
                     <h3 class="market-sub-title">🌎 International & Commodity Markets</h3>
                     <div class="market-links">
                         <a href="https://www.tradingview.com/markets/stocks-usa/market-movers-all-stocks/" target="_blank" rel="noopener noreferrer" class="market-link-card us-card"><span class="market-icon">🚀</span><span class="market-name">US Movers</span><span class="market-desc">Top gainers, losers, most active</span></a>
-                        <a href="https://stockanalysis.com/markets/" target="_blank" rel="noopener noreferrer" class="market-link-card us-card"><span class="market-icon">📈</span><span class="market-name">US Overview</span><span class="market-desc">Sectors, IPOs, earnings</span></a>
+                        <a href="https://stockanalysis.com/markets/gainers/" target="_blank" rel="noopener noreferrer" class="market-link-card us-card"><span class="market-icon">📈</span><span class="market-name">US Overview</span><span class="market-desc">Top gainers, sectors, movers</span></a>
                         <a href="https://finance.yahoo.com/world-indices/" target="_blank" rel="noopener noreferrer" class="market-link-card us-card"><span class="market-icon">🌐</span><span class="market-name">World Indices</span><span class="market-desc">Asia, Europe, Americas</span></a>
                         <a href="https://www.investing.com/commodities/" target="_blank" rel="noopener noreferrer" class="market-link-card us-card"><span class="market-icon">🥇</span><span class="market-name">Commodities</span><span class="market-desc">Gold, Silver, Oil, Gas</span></a>
                         <a href="https://www.investing.com/crypto/" target="_blank" rel="noopener noreferrer" class="market-link-card us-card"><span class="market-icon">₿</span><span class="market-name">Crypto</span><span class="market-desc">BTC, ETH, altcoins live</span></a>
@@ -425,8 +426,10 @@ function generateHTML(briefing, buildTime) {
                 <div class="market-subsection">
                     <h3 class="market-sub-title">🕵️ Insider Intelligence & Big Money</h3>
                     <div class="market-links">
-                        <a href="https://www.trendlyne.com/fundamentals/stock-screener/" target="_blank" rel="noopener noreferrer" class="market-link-card intel-card"><span class="market-icon">🎯</span><span class="market-name">Trendlyne</span><span class="market-desc">DVM scores, momentum, insider</span></a>
-                        <a href="https://www.trendlyne.com/equity/fiidii-activity/" target="_blank" rel="noopener noreferrer" class="market-link-card intel-card"><span class="market-icon">🏢</span><span class="market-name">FII/DII Activity</span><span class="market-desc">Institutional buy/sell data</span></a>
+                        <a href="https://trendlyne.com/stock-screeners/by-type/" target="_blank" rel="noopener noreferrer" class="market-link-card intel-card"><span class="market-icon">🎯</span><span class="market-name">Trendlyne</span><span class="market-desc">DVM scores, momentum, insider</span></a>
+                        <a href="https://trendlyne.com/markets-today/fii-dii/" target="_blank" rel="noopener noreferrer" class="market-link-card intel-card"><span class="market-icon">🏢</span><span class="market-name">Trendlyne FII/DII</span><span class="market-desc">Institutional buy/sell trends</span></a>
+                        <a href="https://www.nseindia.in/reports/fii-dii" target="_blank" rel="noopener noreferrer" class="market-link-card intel-card"><span class="market-icon">🏛️</span><span class="market-name">NSE FII/DII</span><span class="market-desc">Official NSE institutional data</span></a>
+                        <a href="https://www.moneycontrol.com/markets/fii-dii-data/" target="_blank" rel="noopener noreferrer" class="market-link-card intel-card"><span class="market-icon">📊</span><span class="market-name">MC FII/DII</span><span class="market-desc">Moneycontrol daily FII/DII flow</span></a>
                         <a href="https://openinsider.com/" target="_blank" rel="noopener noreferrer" class="market-link-card intel-card"><span class="market-icon">👔</span><span class="market-name">Open Insider (US)</span><span class="market-desc">SEC insider trades — CEO buys</span></a>
                         <a href="https://finviz.com/insidertrading.ashx" target="_blank" rel="noopener noreferrer" class="market-link-card intel-card"><span class="market-icon">🕶️</span><span class="market-name">Finviz Insiders</span><span class="market-desc">US insider transactions</span></a>
                         <a href="https://www.nseindia.com/market-data/pre-open-market-cm-and-emerge-market" target="_blank" rel="noopener noreferrer" class="market-link-card intel-card"><span class="market-icon">🌅</span><span class="market-name">NSE Pre-Open</span><span class="market-desc">Pre-market data before 9:15</span></a>
@@ -444,7 +447,7 @@ function generateHTML(briefing, buildTime) {
                         <a href="https://www.moneycontrol.com/stocks/marketstats/nsegainer/index.php?index=nifty-midcap-100" target="_blank" rel="noopener noreferrer" class="market-link-card bull-card"><span class="market-icon">📈</span><span class="market-name">Midcap Gainers</span><span class="market-desc">Nifty Midcap 100 bulls</span></a>
                         <a href="https://www.moneycontrol.com/stocks/marketstats/nsegainer/index.php?index=nifty-smallcap-100" target="_blank" rel="noopener noreferrer" class="market-link-card bull-card"><span class="market-icon">🚀</span><span class="market-name">Smallcap Gainers</span><span class="market-desc">Nifty Smallcap 100 bulls</span></a>
                         <a href="https://www.tradingview.com/markets/stocks-india/market-movers-gainers/" target="_blank" rel="noopener noreferrer" class="market-link-card bull-card"><span class="market-icon">📊</span><span class="market-name">TV India Gainers</span><span class="market-desc">TradingView live gainers</span></a>
-                        <a href="https://trendlyne.com/equity/topgainers/" target="_blank" rel="noopener noreferrer" class="market-link-card bull-card"><span class="market-icon">⬆️</span><span class="market-name">Trendlyne Gainers</span><span class="market-desc">Top gainers with momentum</span></a>
+                        <a href="https://trendlyne.com/markets-today/top-gainers/" target="_blank" rel="noopener noreferrer" class="market-link-card bull-card"><span class="market-icon">⬆️</span><span class="market-name">Trendlyne Gainers</span><span class="market-desc">Top gainers with momentum</span></a>
                     </div>
                 </div>
 
@@ -456,7 +459,7 @@ function generateHTML(briefing, buildTime) {
                         <a href="https://www.moneycontrol.com/stocks/marketstats/nseloser/index.php?index=nifty-midcap-100" target="_blank" rel="noopener noreferrer" class="market-link-card bear-card"><span class="market-icon">📉</span><span class="market-name">Midcap Losers</span><span class="market-desc">Nifty Midcap 100 bears</span></a>
                         <a href="https://www.moneycontrol.com/stocks/marketstats/nseloser/index.php?index=nifty-smallcap-100" target="_blank" rel="noopener noreferrer" class="market-link-card bear-card"><span class="market-icon">⬇️</span><span class="market-name">Smallcap Losers</span><span class="market-desc">Nifty Smallcap 100 bears</span></a>
                         <a href="https://www.tradingview.com/markets/stocks-india/market-movers-losers/" target="_blank" rel="noopener noreferrer" class="market-link-card bear-card"><span class="market-icon">📊</span><span class="market-name">TV India Losers</span><span class="market-desc">TradingView live losers</span></a>
-                        <a href="https://trendlyne.com/equity/toplosers/" target="_blank" rel="noopener noreferrer" class="market-link-card bear-card"><span class="market-icon">🔻</span><span class="market-name">Trendlyne Losers</span><span class="market-desc">Top losers with analysis</span></a>
+                        <a href="https://trendlyne.com/markets-today/top-losers/" target="_blank" rel="noopener noreferrer" class="market-link-card bear-card"><span class="market-icon">🔻</span><span class="market-name">Trendlyne Losers</span><span class="market-desc">Top losers with analysis</span></a>
                     </div>
                 </div>
 
@@ -492,7 +495,7 @@ function generateHTML(briefing, buildTime) {
                         <a href="https://www.etfdb.com/etfs/sector/" target="_blank" rel="noopener noreferrer" class="market-link-card etf-card"><span class="market-icon">🏭</span><span class="market-name">Sector ETFs</span><span class="market-desc">Energy, tech, defence, health</span></a>
                         <a href="https://www.etfdb.com/etfs/commodity/" target="_blank" rel="noopener noreferrer" class="market-link-card etf-card"><span class="market-icon">🥇</span><span class="market-name">Commodity ETFs</span><span class="market-desc">Gold, silver, oil ETFs ranked</span></a>
                         <a href="https://www.valueresearchonline.com/funds/selector/category/130/exchange-traded-funds/?end-type=1&tab=snapshot" target="_blank" rel="noopener noreferrer" class="market-link-card etf-card"><span class="market-icon">🇮🇳</span><span class="market-name">India ETF Screener</span><span class="market-desc">Value Research ETF rankings</span></a>
-                        <a href="https://www.tickertape.in/etfs" target="_blank" rel="noopener noreferrer" class="market-link-card etf-card"><span class="market-icon">🎯</span><span class="market-name">Tickertape ETFs</span><span class="market-desc">Indian ETFs with live tracking</span></a>
+                        <a href="https://www.nseindia.in/market-data/exchange-traded-funds-etf" target="_blank" rel="noopener noreferrer" class="market-link-card etf-card"><span class="market-icon">🎯</span><span class="market-name">NSE Live ETFs</span><span class="market-desc">Official NSE ETF live tracking</span></a>
                     </div>
                 </div>
             </section>`;
@@ -904,7 +907,7 @@ function generateHTML(briefing, buildTime) {
                         <a href="https://www.india.gov.in/my-government/schemes" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">🇮🇳</span><span class="market-name">Govt Schemes Portal</span><span class="market-desc">All central govt schemes</span></a>
                         <a href="https://www.drishtiias.com/important-institutions/drishti-specials-important-institutions-national-institutions" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">🏢</span><span class="market-name">Important Institutions</span><span class="market-desc">Drishti IAS institution notes</span></a>
                         <a href="https://www.niti.gov.in/" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">📊</span><span class="market-name">NITI Aayog</span><span class="market-desc">Policy reports, SDG India Index</span></a>
-                        <a href="https://economicsurvey.indiabudget.gov.in/" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">📕</span><span class="market-name">Economic Survey</span><span class="market-desc">Annual economic review</span></a>
+                        <a href="https://www.indiabudget.gov.in/economicsurvey/" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">📕</span><span class="market-name">Economic Survey</span><span class="market-desc">Annual economic review</span></a>
                         <a href="https://sansad.in/" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">🏛️</span><span class="market-name">Sansad TV</span><span class="market-desc">Parliament debates & discussions</span></a>
                     </div>
                 </div>
@@ -925,11 +928,11 @@ function generateHTML(briefing, buildTime) {
                     <h3 class="market-sub-title">🌐 Free Learning Platforms</h3>
                     <div class="market-links">
                         <a href="https://www.youtube.com/@StudyIQIASHindi" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">▶️</span><span class="market-name">StudyIQ (Hindi)</span><span class="market-desc">Daily CA + GS on YouTube</span></a>
-                        <a href="https://www.youtube.com/@UNACADEMYIASbyRomanSaini" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">▶️</span><span class="market-name">Unacademy IAS</span><span class="market-desc">Roman Saini free lectures</span></a>
+                        <a href="https://www.youtube.com/@UnacademyIASEnglish" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">▶️</span><span class="market-name">Unacademy IAS</span><span class="market-desc">Free UPSC lectures & analysis</span></a>
                         <a href="https://www.youtube.com/@DrishtiIASEnglish" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">▶️</span><span class="market-name">Drishti IAS YouTube</span><span class="market-desc">Video lectures & CA</span></a>
                         <a href="https://epathshala.nic.in/" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">📱</span><span class="market-name">ePathshala</span><span class="market-desc">NCERT free digital textbooks</span></a>
                         <a href="https://ncert.nic.in/textbook.php" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">📕</span><span class="market-name">NCERT Books</span><span class="market-desc">Free NCERT PDFs — essential</span></a>
-                        <a href="https://www.visionias.in/resources.html" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">👁️</span><span class="market-name">VisionIAS Resources</span><span class="market-desc">Free monthly magazine & notes</span></a>
+                        <a href="https://visionias.in/current-affairs/" target="_blank" rel="noopener noreferrer" class="market-link-card upsc-card"><span class="market-icon">👁️</span><span class="market-name">VisionIAS Resources</span><span class="market-desc">Free monthly magazine & notes</span></a>
                     </div>
                 </div>
             </section>`;
@@ -1026,12 +1029,13 @@ function generateHTML(briefing, buildTime) {
     <meta name="description" content="Automated intelligence briefing covering world news, cybersecurity, AI, markets, OSINT, and more. Updated daily at 8 AM and 10 PM IST.">
     <meta name="robots" content="index, follow">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📡</text></svg>">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://s3.tradingview.com https://*.tradingview.com https://cdn.jsdelivr.net; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://text.pollinations.ai https://*.googleapis.com https://*.firebaseio.com https://query1.finance.yahoo.com https://query2.finance.yahoo.com https://api.mfapi.in https://*.netlify.app https://*.vercel.app https://*.tradingview.com wss://*.tradingview.com https://cdn.jsdelivr.net https://*.getaj.net https://*.akamaized.net https://*.amagi.tv https://*.cloudfront.net https://*.wurl.com https://*.sofast.tv https://*.alkassdigital.net https://*.cbsivideo.com https://*.cdn77.org https://*.rtp.pt; media-src 'self' blob: data: https://*.youtube.com https://*.getaj.net https://*.akamaized.net https://*.amagi.tv https://*.cloudfront.net https://*.wurl.com https://*.sofast.tv https://*.alkassdigital.net https://*.cbsivideo.com https://*.cdn77.org https://*.rtp.pt; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src * data:; frame-src 'self' https://*.firebaseapp.com https://*.tradingview.com https://*.youtube.com; base-uri 'self'; form-action 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://s3.tradingview.com https://*.tradingview.com https://cdn.jsdelivr.net; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://text.pollinations.ai https://*.googleapis.com https://*.firebaseio.com https://query1.finance.yahoo.com https://query2.finance.yahoo.com https://api.mfapi.in https://*.netlify.app https://*.vercel.app https://*.tradingview.com wss://*.tradingview.com https://cdn.jsdelivr.net https://*.getaj.net https://*.akamaized.net https://*.amagi.tv https://*.cloudfront.net https://*.wurl.com https://*.sofast.tv https://*.alkassdigital.net https://*.cbsivideo.com https://*.cdn77.org https://*.rtp.pt; media-src 'self' blob: data: https://*.youtube.com https://*.getaj.net https://*.akamaized.net https://*.amagi.tv https://*.cloudfront.net https://*.wurl.com https://*.sofast.tv https://*.alkassdigital.net https://*.cbsivideo.com https://*.cdn77.org https://*.rtp.pt; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src * data:; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://*.tradingview.com https://*.youtube.com; base-uri 'self'; form-action 'self';">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800;900&family=Share+Tech+Mono&family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=2.4">
+    <link rel="stylesheet" href="css/style.css?v=2.5">
     <link rel="stylesheet" href="css/simulator.css?v=1.0">
+    <link rel="stylesheet" href="css/terminal-pro.css?v=1.0">
     
     <!-- Firebase SDK (Compat) -->
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
@@ -1293,7 +1297,7 @@ function generateHTML(briefing, buildTime) {
     <!-- AI Agent Widget -->
     <div id="ai-fab" onclick="toggleAIChat()" title="Sentinel AI Assistant">✨</div>
 
-    <div id="ai-chat-panel" style="position: relative;">
+    <div id="ai-chat-panel">
         <!-- Login Overlay (Only inside chat) -->
         <div id="login-overlay">
             <div class="login-box" style="padding: 20px; max-width: 90%;">
@@ -1301,10 +1305,12 @@ function generateHTML(briefing, buildTime) {
                 <p style="font-size: 12px; margin-bottom: 20px;">Please authenticate to access the Intelligence AI.</p>
                 <div id="auth-error" class="auth-error"></div>
                 <button class="login-btn google-btn" onclick="signInWithGoogle()">
-                    <img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" alt="Google"> Sign in with Google
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="margin-right: 10px; flex-shrink: 0;"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+                    Sign in with Google
                 </button>
                 <button class="login-btn github-btn" onclick="signInWithGitHub()">
-                    <img src="https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" alt="GitHub"> Sign in with GitHub
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-right: 10px; flex-shrink: 0;"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+                    Sign in with GitHub
                 </button>
             </div>
         </div>
@@ -1315,6 +1321,7 @@ function generateHTML(briefing, buildTime) {
             </select>
             <div class="chat-header-actions">
                 <button onclick="openAISettings()" title="API Keys">🔑</button>
+                <button id="chat-logout-btn" onclick="signOut()" title="Sign Out" style="display: none;">↪</button>
                 <button onclick="toggleAIChat()" title="Close">✕</button>
             </div>
         </div>
@@ -2022,6 +2029,7 @@ function generateHTML(briefing, buildTime) {
     <script src="js/agent.js?v=${Date.now()}"></script>
     <script src="js/simulator.js?v=${Date.now()}"></script>
     <script src="js/realtime-market.js?v=${Date.now()}"></script>
+    <script src="js/terminal-pro.js?v=${Date.now()}"></script>
     <script src="js/live-broadcaster.js?v=${Date.now()}"></script>
 
     <!-- Smart HUD Scroll Navigator -->
@@ -2029,10 +2037,10 @@ function generateHTML(briefing, buildTime) {
         .scroll-hud-container {
             position: fixed;
             bottom: 30px;
-            right: 30px;
+            left: 30px;
             width: 56px;
             height: 56px;
-            z-index: 9999;
+            z-index: 999;
             display: flex;
             flex-direction: column-reverse;
             align-items: center;

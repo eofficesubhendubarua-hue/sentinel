@@ -6,14 +6,21 @@ on:
     branches:
       - master
   schedule:
-    # Run every 15 minutes to refresh daily market data and feeds
-    - cron: '*/15 * * * *'
+    # Run every 30 minutes to refresh daily market data and feeds reliably within Pages deploy limits
+    - cron: '*/30 * * * *'
   workflow_dispatch: # Manual trigger for testing
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 permissions:
   contents: write
   pages: write      # Required for GitHub Pages deployment
   id-token: write   # Required for security token validation
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
@@ -30,7 +37,7 @@ jobs:
       - name: 🟢 Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: 📦 Install dependencies
         run: npm ci
@@ -40,12 +47,9 @@ jobs:
 
       - name: 📈 Fetch Indian Market Daily Report
         continue-on-error: true
-        run: |
-          cp scripts/market-report.mjs public/runner-script.txt
-          node scripts/market-report.mjs > public/market-report-log.txt 2>&1
+        run: node scripts/market-report.mjs > public/market-report-log.txt 2>&1
 
       - name: 🏗️ Generate website
-        continue-on-error: true
         run: node scripts/generate-html.mjs > public/generate-log.txt 2>&1
 
       - name: 📧 Send email briefing
@@ -60,36 +64,31 @@ jobs:
         run: |
           git config user.name "SENTINEL Bot"
           git config user.email "sentinel-bot@users.noreply.github.com"
-          
+
           # Retry loop for fetching, soft-resetting to latest remote to avoid conflicts, and pushing
           for i in {1..5}; do
             echo "Sync, commit, and push attempt $i..."
             git fetch origin master
             git reset --soft origin/master
-            git add data/ archive/ public/index.html
-            
+            git add data/ archive/ public/index.html public/data/build-time.json public/data/terminal-snapshot.json
+
             committed=false
             if ! git diff --quiet --cached; then
               git commit -m "📡 SENTINEL Briefing $(date -u +%Y-%m-%d_%H%M)UTC"
               committed=true
             fi
-            
+
             if git push; then
               echo "Push successful!"
               break
             fi
-            
+
             echo "Push failed (potentially due to concurrent push or network issue). Undoing local commit and retrying in 15 seconds..."
             if [ "$committed" = true ]; then
               git reset --soft HEAD~1
             fi
             sleep 15
           done
-
-      - name: 🔍 Debug public directory contents
-        run: |
-          echo "Listing public directory structure:"
-          ls -R public > public/debug-files.txt
 
       - name: 📤 Upload Pages Artifact
         uses: actions/upload-pages-artifact@v3

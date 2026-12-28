@@ -4,7 +4,7 @@
 // ============================================================
 
 import nodemailer from "nodemailer";
-import { readFileSync, existsSync } from "fs";
+import { readFileSync, writeFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
@@ -12,13 +12,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const ROOT = join(__dirname, "..");
 const DATA_DIR = join(ROOT, "data");
+const LAST_EMAIL_FILE = join(DATA_DIR, "last-email.json");
 
 // ─── Config ───────────────────────────────────────────────
 
 const GMAIL_USER = process.env.GMAIL_USER;
 const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD;
 const RECIPIENT = process.env.GMAIL_RECIPIENT || GMAIL_USER;
-const SITE_URL = process.env.SITE_URL || "https://yourusername.github.io/sentinel";
+const SITE_URL = process.env.SITE_URL || "https://eofficesubhendubarua-hue.github.io/sentinel/";
 
 // ─── Load Data ────────────────────────────────────────────
 
@@ -182,15 +183,28 @@ async function sendEmail() {
     return;
   }
 
-  // ─── Time Check: Only send at 8 AM and 10 PM IST ──────────
+  // ─── Time Check & Deduplication: Exactly 1 email at 8 AM and 1 at 10 PM IST ──
   const now = new Date();
   const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
   const currentHour = ist.getUTCHours();
-  
+
   if (currentHour !== 8 && currentHour !== 22) {
     console.log(`⏰ Current IST hour is ${currentHour}:00. Emails are only dispatched at 08:00 and 22:00.`);
     console.log("   Skipping email delivery for this run.\n");
     return;
+  }
+
+  const slotKey = `${ist.toISOString().slice(0, 10)}_${currentHour === 8 ? "0800" : "2200"}`;
+  if (existsSync(LAST_EMAIL_FILE)) {
+    try {
+      const last = JSON.parse(readFileSync(LAST_EMAIL_FILE, "utf-8"));
+      if (last.slotKey === slotKey) {
+        console.log(`✅ Briefing email already sent for slot ${slotKey}. Skipping duplicate.\n`);
+        return;
+      }
+    } catch {
+      // ignore corrupted tracking file and proceed
+    }
   }
 
   const briefing = loadBriefing();
@@ -205,7 +219,7 @@ async function sendEmail() {
     },
   });
 
-  const subject = `◈ SENTINEL Brief | ${meta.date} | ${meta.period === "morning" ? "0800H" : "2200H"} | ${meta.totalArticles} Articles`;
+  const subject = `◈ SENTINEL Brief | ${meta.date} | ${currentHour === 8 ? "0800H" : "2200H"} | ${meta.totalArticles} Articles`;
 
   try {
     const info = await transporter.sendMail({
@@ -215,6 +229,11 @@ async function sendEmail() {
       html: emailHTML,
     });
 
+    writeFileSync(
+      LAST_EMAIL_FILE,
+      JSON.stringify({ slotKey, sentAt: new Date().toISOString(), messageId: info.messageId }, null, 2),
+      "utf-8"
+    );
     console.log(`✅ Email sent successfully!`);
     console.log(`   To: ${RECIPIENT}`);
     console.log(`   Subject: ${subject}`);

@@ -25,56 +25,94 @@ const githubProvider = new firebase.auth.GithubAuthProvider();
 
 // ─── UI ELEMENTS ──────────────────────────────────────────
 const loginOverlay = document.getElementById("login-overlay");
-const appContainer = document.getElementById("app-container"); // Assuming we wrap the main app
+const appContainer = document.getElementById("app-container");
 const userProfilePic = document.getElementById("user-profile-pic");
+const chatLogoutBtn = document.getElementById("chat-logout-btn");
+const authErrorEl = document.getElementById("auth-error");
+
+function showAuthError(message) {
+    if (!authErrorEl) return;
+    authErrorEl.innerText = message;
+    authErrorEl.style.display = "block";
+}
+
+function clearAuthError() {
+    if (!authErrorEl) return;
+    authErrorEl.innerText = "";
+    authErrorEl.style.display = "none";
+}
 
 // ─── AUTH STATE LISTENER ──────────────────────────────────
 auth.onAuthStateChanged((user) => {
     if (user) {
-        // User is signed in.
         console.log("User is signed in:", user.email);
-        loginOverlay.style.display = "none";
-        
-        // Show profile pic
+        clearAuthError();
+        if (loginOverlay) loginOverlay.style.display = "none";
+
         if (userProfilePic) {
-            userProfilePic.src = user.photoURL || 'https://via.placeholder.com/32';
-            userProfilePic.style.display = "block";
+            userProfilePic.src = user.photoURL || "";
+            userProfilePic.style.display = user.photoURL ? "block" : "none";
             userProfilePic.title = `Logged in as ${user.email}\nClick to logout`;
         }
-        
-        // Optional: Initialize specific app features now that we are authenticated
-        
+        if (chatLogoutBtn) {
+            chatLogoutBtn.style.display = "inline-flex";
+            chatLogoutBtn.title = `Signed in as ${user.email || "user"} — Click to logout`;
+        }
     } else {
-        // No user is signed in.
         console.log("User is signed out.");
-        loginOverlay.style.display = "flex";
-        
+        if (loginOverlay) loginOverlay.style.display = "flex";
+
         if (userProfilePic) {
             userProfilePic.style.display = "none";
+        }
+        if (chatLogoutBtn) {
+            chatLogoutBtn.style.display = "none";
         }
     }
 });
 
 // ─── LOGIN FUNCTIONS ──────────────────────────────────────
-function signInWithGoogle() {
+async function signInWithProvider(provider) {
     if (firebaseConfig.apiKey === "YOUR_API_KEY") return;
-    auth.signInWithRedirect(googleProvider);
+    clearAuthError();
+    try {
+        await auth.signInWithPopup(provider);
+    } catch (error) {
+        console.error("Auth Popup Error:", error);
+        if (error.code === "auth/popup-blocked") {
+            showAuthError("Popup blocked — redirecting to sign-in...");
+            try {
+                await auth.signInWithRedirect(provider);
+            } catch (redirectErr) {
+                showAuthError(redirectErr.message || "Sign-in failed.");
+            }
+        } else if (error.code === "auth/unauthorized-domain") {
+            showAuthError(`Domain "${window.location.hostname}" is not authorized in Firebase Console → Authentication → Settings → Authorized domains.`);
+        } else if (error.code === "auth/popup-closed-by-user") {
+            showAuthError("Sign-in cancelled. Click a button above to try again.");
+        } else {
+            showAuthError(error.message || "Authentication failed.");
+        }
+    }
+}
+
+function signInWithGoogle() {
+    signInWithProvider(googleProvider);
 }
 
 function signInWithGitHub() {
-    if (firebaseConfig.apiKey === "YOUR_API_KEY") return;
-    auth.signInWithRedirect(githubProvider);
+    signInWithProvider(githubProvider);
 }
 
-// Handle redirect results and errors
+// Handle redirect fallback results and errors
 auth.getRedirectResult().then((result) => {
-    if (result.credential) {
+    if (result && result.credential) {
         console.log("Redirect Sign-In Successful");
+        clearAuthError();
     }
 }).catch((error) => {
     console.error("Auth Redirect Error:", error);
-    document.getElementById("auth-error").innerText = error.message;
-    document.getElementById("auth-error").style.display = "block";
+    showAuthError(error.message || "Redirect sign-in failed.");
 });
 
 function signOut() {

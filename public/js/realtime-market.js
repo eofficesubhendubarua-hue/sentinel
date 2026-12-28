@@ -32,8 +32,17 @@
     if (isNetlify || isVercel) {
       PROXY_BASES.push('');
     } else {
-      PROXY_BASES.push(DEFAULT_VERCEL);
       PROXY_BASES.push(DEFAULT_NETLIFY);
+      PROXY_BASES.push(DEFAULT_VERCEL);
+    }
+
+    const INDIAN_INDEX_SYMBOLS = new Set([
+        "^NSEI", "^BSESN", "^NSEBANK", "^CNXIT", "^CNXINFRA",
+        "NIFTY_MIDCAP_100.NS", "^CNXSC", "^INDIAVIX"
+    ]);
+
+    function isIndianSymbol(sym) {
+        return !!sym && (sym.endsWith('.NS') || sym.endsWith('.BO') || INDIAN_INDEX_SYMBOLS.has(sym));
     }
     
     // Core Indices & ETFs to refresh on every cycle
@@ -226,7 +235,7 @@
             if (!quote) return;
             
             const isUp = quote.changePct >= 0;
-            const trendText = isUp ? "🔴 BULLISH" : "🔵 BEARISH";
+            const trendText = isUp ? "🟢 BULLISH" : "🔴 BEARISH";
             const trendColor = isUp ? "var(--accent-emerald)" : "#ff3b30";
             
             const trendEl = card.querySelector('.realtime-sentiment-trend');
@@ -300,7 +309,7 @@
                 if (symbol === "^INDIAVIX") {
                     outlookEl.textContent = getVixMoveReason(quote.changePct, quote.price);
                 } else {
-                    outlookEl.textContent = getMoveReason(quote.changePct, type, symbol.endsWith('.NS') || symbol.endsWith('.BO') ? 'IN' : 'US');
+                    outlookEl.textContent = getMoveReason(quote.changePct, type, isIndianSymbol(symbol) ? 'IN' : 'US');
                 }
             }
         });
@@ -360,7 +369,7 @@
             
             const outlookEl = row.querySelector('.realtime-outlook');
             if (outlookEl) {
-                outlookEl.textContent = getMoveReason(quote.changePct, "stock", indexSymbol.endsWith('.NS') || indexSymbol.endsWith('.BO') ? 'IN' : 'US');
+                outlookEl.textContent = getMoveReason(quote.changePct, "stock", isIndianSymbol(indexSymbol) ? 'IN' : 'US');
             }
         });
 
@@ -379,9 +388,10 @@
             if (indexSymbol === "^NSEI") {
                 const vixText = vixQuote ? ` <strong>India VIX stands at ${vixQuote.price.toFixed(2)} (${vixQuote.change >= 0 ? "+" : ""}${vixQuote.changePct.toFixed(2)}%)</strong>, pointing to a <strong>${vixQuote.price > 18 ? "CAUTION" : "STABLE"}</strong> risk environment. Volatility telemetry indicates that hedging activities are ${vixQuote.price > 18 ? "elevated, suggesting defensive position adjustments" : "subdued, reflecting stable market confidence"} across both NSE and BSE.` : "";
                 
-                conclusionEl.innerHTML = `The Indian markets (Nifty index) are exhibiting a <strong>${isUp ? "constructive consolidation" : "temperate pullback"}</strong> today. Broad index behavior is predominantly influenced by <strong>${isUp ? "resilient domestic mutual fund inflows" : "systemic FII selling and weak regional indices"}</strong>. In the derivatives segment, option open-interest signals standard range support at Nifty ${isUp ? "23,800" : "24,000"}.${vixText}`;
+                const dynamicSupport = (Math.floor(indexQuote.price / 100) * 100 - (isUp ? 200 : 100)).toLocaleString('en-IN');
+                conclusionEl.innerHTML = `The Indian markets (Nifty index) are exhibiting a <strong>${isUp ? "constructive consolidation" : "temperate pullback"}</strong> today. Broad index behavior is predominantly influenced by <strong>${isUp ? "resilient domestic mutual fund inflows" : "systemic FII selling and weak regional indices"}</strong>. In the derivatives segment, option open-interest signals standard range support at Nifty ${dynamicSupport}.${vixText}`;
             } else if (indexSymbol === "^BSESN") {
-                const vixText = vixQuote ? ` Meanwhile, **India VIX volatility levels are at ${vixQuote.price.toFixed(2)}**, maintaining a **${vixQuote.price > 18 ? "CAUTION" : "STABLE"}** risk profile for BSE Sensex equity nodes.` : "";
+                const vixText = vixQuote ? ` Meanwhile, <strong>India VIX volatility levels are at ${vixQuote.price.toFixed(2)}</strong>, maintaining a <strong>${vixQuote.price > 18 ? "CAUTION" : "STABLE"}</strong> risk profile for BSE Sensex equity nodes.` : "";
                 
                 conclusionEl.innerHTML = `The SENSEX node registers a <strong>${isUp ? "positive structural hold" : "consolidation pull"}</strong> today. Rebalancing of mega-cap baskets like HDFC Bank and Reliance on the Bombay Stock Exchange keeps daily valuations tightly matched to global standards. Sectoral rotation keeps index margins balanced with normal tracking grids.${vixText}`;
             } else if (indexSymbol === "^GSPC") {

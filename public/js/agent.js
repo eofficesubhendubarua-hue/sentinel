@@ -24,12 +24,14 @@ const PROVIDERS = {
         url: "https://api.groq.com/openai/v1/chat/completions"
     },
     openrouter: {
-        name: "OpenRouter (Community)",
+        name: "OpenRouter (Free Tier)",
         models: [
-            { id: "meta-llama/llama-3.3-70b-instruct:free", name: "Llama 3.3 70B (Free)" },
-            { id: "deepseek/deepseek-v4-flash:free", name: "DeepSeek V4-Flash (Free)" },
             { id: "google/gemma-4-31b-it:free", name: "Google Gemma 4 31B (Free)" },
-            { id: "meta-llama/llama-3.2-3b-instruct:free", name: "Llama 3.2 3B (Free)" }
+            { id: "google/gemma-4-26b-a4b-it:free", name: "Google Gemma 4 26B A4B (Free)" },
+            { id: "z-ai/glm-5.3:free", name: "Z.ai GLM 5.3 (Free)" },
+            { id: "nvidia/nemotron-3-ultra-550b-a55b:free", name: "NVIDIA Nemotron 3 Ultra (Free)" },
+            { id: "nvidia/nemotron-3.5-super-vl:free", name: "NVIDIA Nemotron 3.5 Super VL (Free)" },
+            { id: "nvidia/nemotron-3.5-lightning:free", name: "NVIDIA Nemotron 3.5 Lightning (Free)" }
         ],
         url: "https://openrouter.ai/api/v1/chat/completions"
     },
@@ -423,19 +425,31 @@ async function fetchOpenAICompatible(provider, apiKey, modelName, text) {
 async function fetchPollinations(text) {
     const context = buildSystemContext();
     const prompt = context + "\n\nUser Question:\n" + text;
-    
+
     // Pollinations accepts raw GET requests where the URL is the prompt
     const url = PROVIDERS.pollinations.url + encodeURIComponent(prompt);
-    
-    const response = await fetch(url);
-    const dataText = await response.text();
-    
-    hideTyping();
-    
-    if (!response.ok) {
-        addMessage("ai", `❌ Public Web API Error: Could not generate response.`);
-        return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+
+    try {
+        const response = await fetch(url, { signal: controller.signal });
+        const dataText = await response.text();
+        hideTyping();
+
+        if (!response.ok) {
+            addMessage("ai", `❌ Public Web API Error (${response.status}): Try selecting a free Gemini, Groq, or OpenRouter model via the 🔑 icon.`);
+            return;
+        }
+
+        addMessage("ai", dataText);
+    } catch (err) {
+        hideTyping();
+        if (err.name === "AbortError") {
+            addMessage("ai", `⏱️ Public Web AI timed out. Please try again or add a free Gemini / Groq / OpenRouter key via the 🔑 icon.`);
+        } else {
+            addMessage("ai", `❌ Public Web AI Error: ${err.message}`);
+        }
+    } finally {
+        clearTimeout(timer);
     }
-    
-    addMessage("ai", dataText);
 }

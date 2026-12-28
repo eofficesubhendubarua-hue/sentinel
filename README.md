@@ -30,6 +30,14 @@
 | 11 | 📚 Education | NDTV Education, India Today Education |
 | 12 | ☠️ Cyber Threat Intel | CISA, Google Mandiant, SANS ISC |
 
+## 🌐 Live Cloud URLs (Free Forever)
+
+- **Primary (Auto-Updating every 30 min via GitHub Actions):** https://eofficesubhendubarua-hue.github.io/sentinel/
+- **Backup Mirror & Live Market CORS Proxy (Netlify):** https://leafy-granita-bc2649.netlify.app/
+- **GitHub Repository:** https://github.com/eofficesubhendubarua-hue/sentinel
+
+> **Note:** Always use `eofficesubhendubarua-hue.github.io/sentinel/` (no dot between `eoffice` and `subhendubarua`).
+
 ## 🚀 Setup (One-Time, 5 Minutes)
 
 ### Step 1: Create GitHub Repository
@@ -38,9 +46,9 @@ cd sentinel
 git init
 git add .
 git commit -m "🚀 Initial SENTINEL setup"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/sentinel.git
-git push -u origin main
+git branch -M master
+git remote add origin https://github.com/eofficesubhendubarua-hue/sentinel.git
+git push -u origin master
 ```
 
 ### Step 2: Enable GitHub Pages
@@ -51,16 +59,16 @@ git push -u origin main
 1. Enable **2FA** on your Google account
 2. Go to [Google App Passwords](https://myaccount.google.com/apppasswords)
 3. Create a new app password (name it "SENTINEL")
-4. In your GitHub repo, go to **Settings → Secrets → Actions**
+4. In your GitHub repo, go to **Settings → Secrets and variables → Actions**
 5. Add these secrets:
    - `GMAIL_USER` = your-email@gmail.com
    - `GMAIL_APP_PASSWORD` = the 16-character app password
-   - `GMAIL_RECIPIENT` = email to receive briefings (defaults to GMAIL_USER)
-   - `SITE_URL` = https://YOUR_USERNAME.github.io/sentinel
+   - `GMAIL_RECIPIENT` = `eoffice.subhendubarua@gmail.com` (already defaulted in workflow)
+   - `SITE_URL` = `https://eofficesubhendubarua-hue.github.io/sentinel/`
 
 ### Step 4: Test It
-- Go to **Actions** tab → **SENTINEL Intelligence Brief** → **Run workflow**
-- Your website will be live at `https://YOUR_USERNAME.github.io/sentinel`
+- Go to **Actions** tab → **SENTINEL Intelligence Brief — Publish** → **Run workflow**
+- Your website will be live at `https://eofficesubhendubarua-hue.github.io/sentinel/`
 
 ## 🔧 Local Development
 

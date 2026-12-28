@@ -1,4 +1,4 @@
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, readFileSync, existsSync, mkdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
@@ -249,12 +249,318 @@ async function cacheAllCharts() {
   console.log("✅ All chart data successfully cached!");
 }
 
+function calcSMA(arr, n) {
+  if (!arr || arr.length < n) return null;
+  let sum = 0;
+  for (let i = arr.length - n; i < arr.length; i++) sum += arr[i];
+  return +(sum / n).toFixed(2);
+}
+
+function calcEMAArray(arr, n) {
+  if (!arr || arr.length < n) return [];
+  const k = 2 / (n + 1);
+  let ema = 0;
+  for (let i = 0; i < n; i++) ema += arr[i];
+  ema /= n;
+  const out = [ema];
+  for (let i = n; i < arr.length; i++) {
+    ema = arr[i] * k + ema * (1 - k);
+    out.push(ema);
+  }
+  return out;
+}
+
+function calcRSI(arr, period = 14) {
+  if (!arr || arr.length <= period) return null;
+  let gains = 0, losses = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = arr[i] - arr[i - 1];
+    if (d >= 0) gains += d; else losses -= d;
+  }
+  let avgGain = gains / period;
+  let avgLoss = losses / period;
+  for (let i = period + 1; i < arr.length; i++) {
+    const d = arr[i] - arr[i - 1];
+    avgGain = (avgGain * (period - 1) + (d > 0 ? d : 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + (d < 0 ? -d : 0)) / period;
+  }
+  if (avgLoss === 0) return 100;
+  return +(100 - 100 / (1 + avgGain / avgLoss)).toFixed(1);
+}
+
+function calcMACD(arr) {
+  if (!arr || arr.length < 35) return { macd: null, signal: null, hist: null };
+  const ema12 = calcEMAArray(arr, 12);
+  const ema26 = calcEMAArray(arr, 26);
+  const offset = ema12.length - ema26.length;
+  const macdLine = ema26.map((v, i) => ema12[i + offset] - v);
+  const sigLine = calcEMAArray(macdLine, 9);
+  const macd = macdLine[macdLine.length - 1];
+  const signal = sigLine.length ? sigLine[sigLine.length - 1] : null;
+  return {
+    macd: +macd.toFixed(3),
+    signal: signal !== null ? +signal.toFixed(3) : null,
+    hist: signal !== null ? +(macd - signal).toFixed(3) : null
+  };
+}
+
+function calcPctReturn(arr, barsBack) {
+  if (!arr || arr.length <= barsBack) return null;
+  const prev = arr[arr.length - 1 - barsBack];
+  const curr = arr[arr.length - 1];
+  if (!prev) return null;
+  return +(((curr - prev) / prev) * 100).toFixed(2);
+}
+
+function calcMaxDrawdown(arr) {
+  if (!arr || arr.length < 2) return 0;
+  let peak = arr[0], mdd = 0;
+  for (let i = 1; i < arr.length; i++) {
+    if (arr[i] > peak) peak = arr[i];
+    const dd = ((arr[i] - peak) / peak) * 100;
+    if (dd < mdd) mdd = dd;
+  }
+  return +mdd.toFixed(2);
+}
+
+function calcAnnualVol(arr) {
+  if (!arr || arr.length < 10) return null;
+  const rets = [];
+  for (let i = 1; i < arr.length; i++) {
+    if (arr[i - 1] > 0 && arr[i] > 0) rets.push(Math.log(arr[i] / arr[i - 1]));
+  }
+  if (rets.length < 5) return null;
+  const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+  const variance = rets.reduce((a, b) => a + (b - mean) ** 2, 0) / (rets.length - 1);
+  return +(Math.sqrt(variance * 252) * 100).toFixed(2);
+}
+
+function calcBeta(seriesMap, benchMap) {
+  const x = [], y = [];
+  const dates = Object.keys(seriesMap).filter(d => benchMap[d] !== undefined).sort();
+  for (let i = 1; i < dates.length; i++) {
+    const a0 = seriesMap[dates[i - 1]], a1 = seriesMap[dates[i]];
+    const b0 = benchMap[dates[i - 1]], b1 = benchMap[dates[i]];
+    if (a0 > 0 && a1 > 0 && b0 > 0 && b1 > 0) {
+      y.push(Math.log(a1 / a0));
+      x.push(Math.log(b1 / b0));
+    }
+  }
+  if (x.length < 20) return null;
+  const mx = x.reduce((s, v) => s + v, 0) / x.length;
+  const my = y.reduce((s, v) => s + v, 0) / y.length;
+  let cov = 0, vx = 0;
+  for (let i = 0; i < x.length; i++) {
+    cov += (x[i] - mx) * (y[i] - my);
+    vx += (x[i] - mx) ** 2;
+  }
+  return vx === 0 ? null : +(cov / vx).toFixed(2);
+}
+
+function getAssetMeta(sym) {
+  if (INDICES[sym]) return { name: INDICES[sym], market: "IN", type: "INDEX", currency: "INR", bench: "^NSEI" };
+  if (US_INDICES[sym]) return { name: US_INDICES[sym], market: "US", type: "INDEX", currency: "USD", bench: "^GSPC" };
+  if (ETFS[sym]) return { name: ETFS[sym], market: "IN", type: "ETF", currency: "INR", bench: "^NSEI" };
+  if (US_ETFS[sym]) return { name: US_ETFS[sym], market: "US", type: "ETF", currency: "USD", bench: "^GSPC" };
+  if (sym === "GC=F") return { name: "Gold Futures (COMEX)", market: "GLOBAL", type: "COMMODITY", currency: "USD", bench: "^GSPC" };
+  if (sym === "BTC-USD") return { name: "Bitcoin (USD)", market: "GLOBAL", type: "CRYPTO", currency: "USD", bench: "^GSPC" };
+  if (sym.endsWith(".NS")) return { name: sym.replace(".NS", ""), market: "IN", type: "STOCK", currency: "INR", bench: "^NSEI" };
+  if (sym.endsWith(".BO")) return { name: sym.replace(".BO", ""), market: "IN", type: "STOCK", currency: "INR", bench: "^BSESN" };
+  return { name: sym, market: "US", type: "STOCK", currency: "USD", bench: "^GSPC" };
+}
+
+function buildTerminalSnapshot() {
+  console.log("🧠 Building clean-room Institutional Terminal snapshot...");
+  const allTickers = Array.from(new Set([
+    ...Object.keys(INDICES),
+    ...Object.keys(ETFS),
+    ...STOCKS,
+    ...SENSEX_STOCKS,
+    ...Object.keys(US_INDICES),
+    ...Object.keys(US_ETFS),
+    ...US_STOCKS,
+    "GC=F", "BTC-USD"
+  ]));
+
+  const parsed = {};
+  const dateMaps = {};
+  for (const sym of allTickers) {
+    const file = join(CHARTS_DIR, `${sym}.json`);
+    if (!existsSync(file)) continue;
+    try {
+      const json = JSON.parse(readFileSync(file, "utf-8"));
+      const result = json?.chart?.result?.[0];
+      if (!result || !result.timestamp || !result.indicators?.quote?.[0]?.close) continue;
+      const ts = result.timestamp;
+      const q = result.indicators.quote[0];
+      const closes = [];
+      const dates = [];
+      const vols = [];
+      const dMap = {};
+      for (let i = 0; i < ts.length; i++) {
+        const c = q.close[i];
+        if (c === null || c === undefined || isNaN(c)) continue;
+        const dStr = new Date(ts[i] * 1000).toISOString().slice(0, 10);
+        closes.push(+c.toFixed(2));
+        dates.push(dStr);
+        vols.push(q.volume?.[i] || 0);
+        dMap[dStr] = +c;
+      }
+      if (closes.length < 5) continue;
+      parsed[sym] = { result, closes, dates, vols };
+      dateMaps[sym] = dMap;
+    } catch {
+      // skip invalid cached JSON
+    }
+  }
+
+  const assets = [];
+  for (const [sym, entry] of Object.entries(parsed)) {
+    const { result, closes, dates, vols } = entry;
+    const metaInfo = getAssetMeta(sym);
+    const price = result.meta?.regularMarketPrice ?? closes[closes.length - 1];
+    const prevClose = closes.length >= 2 ? closes[closes.length - 2] : (result.meta?.chartPreviousClose ?? price);
+    const d1 = prevClose ? +(((price - prevClose) / prevClose) * 100).toFixed(2) : 0;
+    const w1 = calcPctReturn(closes, 5);
+    const m1 = calcPctReturn(closes, 21);
+    const m3 = calcPctReturn(closes, 63);
+    const m6 = calcPctReturn(closes, 126);
+    const y1 = calcPctReturn(closes, Math.min(251, closes.length - 1));
+    const high52 = Math.max(...closes);
+    const low52 = Math.min(...closes);
+    const distHigh = high52 ? +(((price - high52) / high52) * 100).toFixed(2) : 0;
+    const distLow = low52 ? +(((price - low52) / low52) * 100).toFixed(2) : 0;
+    const sma20 = calcSMA(closes, 20);
+    const sma50 = calcSMA(closes, 50);
+    const sma100 = calcSMA(closes, 100);
+    const sma200 = calcSMA(closes, 200);
+    const rsi = calcRSI(closes, 14);
+    const macdObj = calcMACD(closes);
+    const vol = calcAnnualVol(closes);
+    const mdd = calcMaxDrawdown(closes);
+    const avgVol20 = vols.length >= 20 ? vols.slice(-21, -1).reduce((a, b) => a + b, 0) / 20 : 0;
+    const lastVol = vols[vols.length - 1] || 0;
+    const volRatio = avgVol20 > 0 ? +(lastVol / avgVol20).toFixed(2) : null;
+    const benchMap = dateMaps[metaInfo.bench];
+    const beta = benchMap && sym !== metaInfo.bench ? calcBeta(dateMaps[sym], benchMap) : 1.0;
+
+    // Monthly returns (YYYY-MM)
+    const monthEnds = {};
+    for (let i = 0; i < dates.length; i++) {
+      monthEnds[dates[i].slice(0, 7)] = closes[i];
+    }
+    const mKeys = Object.keys(monthEnds).sort();
+    const monthly = [];
+    for (let i = 1; i < mKeys.length; i++) {
+      const p0 = monthEnds[mKeys[i - 1]], p1 = monthEnds[mKeys[i]];
+      if (p0 > 0) monthly.push({ m: mKeys[i], r: +(((p1 - p0) / p0) * 100).toFixed(2) });
+    }
+
+    // Transparent multi-factor Quant Score (0-100)
+    let score = 50;
+    if (sma50 && price > sma50) score += 10; else if (sma50) score -= 8;
+    if (sma200 && price > sma200) score += 12; else if (sma200) score -= 10;
+    if (rsi !== null) {
+      if (rsi >= 48 && rsi <= 68) score += 8;
+      else if (rsi < 35) score += 5; // oversold value bounce zone
+      else if (rsi > 75) score -= 8;
+      else if (rsi < 45) score -= 4;
+    }
+    if (macdObj.hist !== null) score += macdObj.hist >= 0 ? 6 : -6;
+    if (m3 !== null) score += Math.max(-8, Math.min(8, m3 * 0.4));
+    if (y1 !== null) score += Math.max(-8, Math.min(8, y1 * 0.2));
+    if (mdd < -35) score -= 6;
+    else if (mdd > -15) score += 4;
+    score = Math.round(Math.max(0, Math.min(100, score)));
+
+    assets.push({
+      s: sym,
+      n: result.meta?.shortName || metaInfo.name,
+      mkt: metaInfo.market,
+      t: metaInfo.type,
+      cur: metaInfo.currency,
+      b: metaInfo.bench,
+      p: +Number(price).toFixed(2),
+      d1, w1, m1, m3, m6, y1,
+      h52: +high52.toFixed(2),
+      l52: +low52.toFixed(2),
+      dh: distHigh,
+      dl: distLow,
+      s20: sma20, s50: sma50, s100: sma100, s200: sma200,
+      rsi,
+      macd: macdObj.macd,
+      msig: macdObj.signal,
+      mhist: macdObj.hist,
+      vol,
+      mdd,
+      vr: volRatio,
+      beta,
+      sc: score,
+      mo: monthly.slice(-12),
+      dt: dates.slice(-252),
+      cl: closes.slice(-252)
+    });
+  }
+
+  // Compute Tickertape-style Market Mood Index across Nifty 50 stocks + India VIX + ^NSEI
+  const inStocks = assets.filter(a => a.mkt === "IN" && a.t === "STOCK" && a.s.endsWith(".NS"));
+  const vixAsset = assets.find(a => a.s === "^INDIAVIX");
+  const niftyAsset = assets.find(a => a.s === "^NSEI");
+  const adv = inStocks.filter(a => a.d1 >= 0).length;
+  const dec = inStocks.length - adv;
+  const above50 = inStocks.filter(a => a.s50 && a.p > a.s50).length;
+  const above200 = inStocks.filter(a => a.s200 && a.p > a.s200).length;
+  const nearHigh = inStocks.filter(a => a.dh >= -10).length;
+  const nearLow = inStocks.filter(a => a.dl <= 10).length;
+  const avgRsi = inStocks.length ? +(inStocks.reduce((s, a) => s + (a.rsi ?? 50), 0) / inStocks.length).toFixed(1) : 50;
+  const pctAbove50 = inStocks.length ? (above50 / inStocks.length) * 100 : 50;
+  const pctAbove200 = inStocks.length ? (above200 / inStocks.length) * 100 : 50;
+  const vixScore = vixAsset ? Math.max(0, Math.min(100, 100 - ((vixAsset.p - 10) / 20) * 100)) : 60;
+  const breadthScore = inStocks.length ? (adv / inStocks.length) * 100 : 50;
+  const trendScore = (pctAbove50 * 0.5 + pctAbove200 * 0.5);
+  const moodScore = Math.round(
+    vixScore * 0.30 +
+    breadthScore * 0.25 +
+    trendScore * 0.25 +
+    avgRsi * 0.20
+  );
+  const moodLabel = moodScore >= 75 ? "EXTREME GREED" : moodScore >= 50 ? "GREED" : moodScore >= 30 ? "FEAR" : "EXTREME FEAR";
+
+  const snapshot = {
+    generatedAt: new Date().toISOString(),
+    count: assets.length,
+    mood: {
+      score: moodScore,
+      label: moodLabel,
+      vix: vixAsset ? vixAsset.p : null,
+      nifty: niftyAsset ? niftyAsset.p : null,
+      nifty1d: niftyAsset ? niftyAsset.d1 : null,
+      adv,
+      dec,
+      totalInStocks: inStocks.length,
+      pctAbove50: +pctAbove50.toFixed(1),
+      pctAbove200: +pctAbove200.toFixed(1),
+      nearHigh,
+      nearLow,
+      avgRsi
+    },
+    assets
+  };
+
+  mkdirSync(join(PUBLIC_DIR, "data"), { recursive: true });
+  writeFileSync(join(PUBLIC_DIR, "data", "terminal-snapshot.json"), JSON.stringify(snapshot), "utf-8");
+  console.log(`✅ Terminal snapshot written: ${assets.length} assets, Mood=${moodScore} (${moodLabel})`);
+}
+
 async function generateAllReports() {
   console.log("📡 Generating Premium Cyber Telemetry Markets Suite...");
   mkdirSync(DATA_DIR, { recursive: true });
   
   // Cache historical chart JSONs first
   await cacheAllCharts();
+
+  // Build clean-room multi-factor terminal snapshot from cached OHLCV JSONs
+  buildTerminalSnapshot();
   
   const indexPromises = Object.entries(INDICES).map(([sym, name]) => fetchFinancialData(sym, name));
   const indicesResults = await Promise.all(indexPromises);
@@ -297,7 +603,8 @@ async function generateNiftyReport(indices, indexMap) {
   
   const nifty = indexMap["^NSEI"] || { price: 23925.65, change: -186.85, changePct: -0.44, open: 24110.20, high: 24125.00, low: 23890.10, prevClose: 24112.50 };
   const isBullish = nifty.changePct >= 0;
-  const marketTrend = isBullish ? "🔴 BULLISH" : "🔵 BEARISH";
+  const marketTrend = isBullish ? "🟢 BULLISH" : "🔴 BEARISH";
+  const niftySupport = (Math.floor(nifty.price / 100) * 100 - (isBullish ? 200 : 100)).toLocaleString("en-IN");
   
   const vix = indexMap["^INDIAVIX"] || { price: 16.18, change: 1.20, changePct: 8.01, open: 14.98, high: 16.55, low: 14.59, prevClose: 14.98 };
   let vixStatus = "NORMAL";
@@ -472,8 +779,10 @@ async function generateNiftyReport(indices, indexMap) {
             <div style="font-family: var(--font-cyber); font-size: 9px; color: var(--text-muted); letter-spacing: 1px;">FII / DII DAILY FLOW METRICS</div>
             <div style="font-size: 11px; color: var(--text-secondary); margin-top: 8px; line-height: 1.4;">Real-time FII/DII institutional buy & sell data is available directly from the source. Click below to view live data.</div>
           </div>
-          <div style="margin-top: 12px;">
-            <a href="https://www.trendlyne.com/equity/fiidii-activity/" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: var(--secondary); color: #000; font-family: var(--font-cyber); font-size: 9px; font-weight: bold; padding: 6px 12px; border-radius: 2px; text-decoration: none; text-shadow: none;">VIEW LIVE FII/DII DATA →</a>
+          <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px;">
+            <a href="https://trendlyne.com/markets-today/fii-dii/" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: var(--secondary); color: #000; font-family: var(--font-cyber); font-size: 9px; font-weight: bold; padding: 6px 10px; border-radius: 2px; text-decoration: none; text-shadow: none;">TRENDLYNE FII/DII →</a>
+            <a href="https://www.nseindia.in/reports/fii-dii" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: rgba(0, 240, 255, 0.12); border: 1px solid rgba(0, 240, 255, 0.4); color: var(--primary); font-family: var(--font-cyber); font-size: 9px; font-weight: bold; padding: 5px 10px; border-radius: 2px; text-decoration: none;">NSE OFFICIAL →</a>
+            <a href="https://www.moneycontrol.com/markets/fii-dii-data/" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: rgba(0, 230, 118, 0.12); border: 1px solid rgba(0, 230, 118, 0.4); color: var(--accent-emerald); font-family: var(--font-cyber); font-size: 9px; font-weight: bold; padding: 5px 10px; border-radius: 2px; text-decoration: none;">MONEYCONTROL →</a>
           </div>
         </div>
 
@@ -613,7 +922,7 @@ async function generateNiftyReport(indices, indexMap) {
       <div class="realtime-conclusion-card" data-index-symbol="^NSEI" data-vix-symbol="^INDIAVIX" style="background: rgba(0, 240, 255, 0.02); border: 1px solid rgba(0, 240, 255, 0.1); border-radius: 4px; padding: 16px;">
         <h4 style="font-family: var(--font-cyber); font-size: 10px; color: var(--primary); letter-spacing: 1.5px; margin-bottom: 6px; font-weight: 800;">◈ SYSTEM COGNITIVE CONCLUSION</h4>
         <p class="realtime-conclusion-text" style="font-size: 12px; color: var(--text-secondary); line-height: 1.5; margin: 0;">
-          The Indian markets (Nifty index) are exhibiting a <strong>${isBullish ? "constructive consolidation" : "temperate pullback"}</strong> today. Broad index behavior is predominantly influenced by <strong>${isBullish ? "resilient domestic mutual fund inflows" : "systemic FII selling and weak regional indices"}</strong>. In the derivatives segment, option open-interest signals standard range support at Nifty ${isBullish ? "23,800" : "24,000"}. <strong>India VIX stands at ${vix.price.toFixed(2)} (${vix.change >= 0 ? "+" : ""}${vix.changePct.toFixed(2)}%)</strong>, pointing to a <strong>${vixStatus.split(" // ")[0]}</strong> risk environment. Volatility telemetry indicates that hedging activities are ${vix.price > 18 ? "elevated, suggesting defensive position adjustments" : "subdued, reflecting stable market confidence"} across both NSE and BSE.
+          The Indian markets (Nifty index) are exhibiting a <strong>${isBullish ? "constructive consolidation" : "temperate pullback"}</strong> today. Broad index behavior is predominantly influenced by <strong>${isBullish ? "resilient domestic mutual fund inflows" : "systemic FII selling and weak regional indices"}</strong>. In the derivatives segment, option open-interest signals standard range support at Nifty ${niftySupport}. <strong>India VIX stands at ${vix.price.toFixed(2)} (${vix.change >= 0 ? "+" : ""}${vix.changePct.toFixed(2)}%)</strong>, pointing to a <strong>${vixStatus.split(" // ")[0]}</strong> risk environment. Volatility telemetry indicates that hedging activities are ${vix.price > 18 ? "elevated, suggesting defensive position adjustments" : "subdued, reflecting stable market confidence"} across both NSE and BSE.
         </p>
       </div>
 
@@ -636,7 +945,7 @@ async function generateSensexReport(indices, indexMap) {
   
   const sensex = indexMap["^BSESN"] || { price: 78590.2, change: -285.5, changePct: -0.36, open: 79120.40, high: 79220.00, low: 78450.60, prevClose: 79140.20 };
   const isBullish = sensex.changePct >= 0;
-  const marketTrend = isBullish ? "🔴 BULLISH" : "🔵 BEARISH";
+  const marketTrend = isBullish ? "🟢 BULLISH" : "🔴 BEARISH";
   
   const vix = indexMap["^INDIAVIX"] || { price: 16.18, change: 1.20, changePct: 8.01, open: 14.98, high: 16.55, low: 14.59, prevClose: 14.98 };
   let vixStatus = "NORMAL";
@@ -759,8 +1068,10 @@ async function generateSensexReport(indices, indexMap) {
             <div style="font-family: var(--font-cyber); font-size: 9px; color: var(--text-muted); letter-spacing: 1px;">BSE FII / DII FLOW ESTIMATES</div>
             <div style="font-size: 11px; color: var(--text-secondary); margin-top: 8px; line-height: 1.4;">Real-time FII/DII institutional buy & sell data is available directly from the source. Click below to view live data.</div>
           </div>
-          <div style="margin-top: 12px;">
-            <a href="https://www.trendlyne.com/equity/fiidii-activity/" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: var(--secondary); color: #000; font-family: var(--font-cyber); font-size: 9px; font-weight: bold; padding: 6px 12px; border-radius: 2px; text-decoration: none; text-shadow: none;">VIEW LIVE FII/DII DATA →</a>
+          <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px;">
+            <a href="https://trendlyne.com/markets-today/fii-dii/" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: var(--secondary); color: #000; font-family: var(--font-cyber); font-size: 9px; font-weight: bold; padding: 6px 10px; border-radius: 2px; text-decoration: none; text-shadow: none;">TRENDLYNE FII/DII →</a>
+            <a href="https://www.nseindia.in/reports/fii-dii" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: rgba(0, 240, 255, 0.12); border: 1px solid rgba(0, 240, 255, 0.4); color: var(--primary); font-family: var(--font-cyber); font-size: 9px; font-weight: bold; padding: 5px 10px; border-radius: 2px; text-decoration: none;">NSE OFFICIAL →</a>
+            <a href="https://www.moneycontrol.com/markets/fii-dii-data/" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: rgba(0, 230, 118, 0.12); border: 1px solid rgba(0, 230, 118, 0.4); color: var(--accent-emerald); font-family: var(--font-cyber); font-size: 9px; font-weight: bold; padding: 5px 10px; border-radius: 2px; text-decoration: none;">MONEYCONTROL →</a>
           </div>
         </div>
 
@@ -855,7 +1166,7 @@ async function generateSensexReport(indices, indexMap) {
       <div class="realtime-conclusion-card" data-index-symbol="^BSESN" data-vix-symbol="^INDIAVIX" style="background: rgba(255, 0, 127, 0.02); border: 1px solid rgba(255, 0, 127, 0.1); border-radius: 4px; padding: 16px;">
         <h4 style="font-family: var(--font-cyber); font-size: 10px; color: rgba(255, 0, 127, 1); letter-spacing: 1.5px; margin-bottom: 6px; font-weight: 800;">◈ SENSEX MAINFRAME CONCLUSION</h4>
         <p class="realtime-conclusion-text" style="font-size: 12px; color: var(--text-secondary); line-height: 1.5; margin: 0;">
-          The SENSEX node registers a <strong>${isBullish ? "positive structural hold" : "consolidation pull"}</strong> today. Rebalancing of mega-cap baskets like HDFC Bank and Reliance on the Bombay Stock Exchange keeps daily valuations tightly matched to global standards. Sectoral rotation keeps index margins balanced with normal tracking grids. Meanwhile, **India VIX volatility levels are at ${vix.price.toFixed(2)}**, maintaining a **${vixStatus.split(" // ")[0]}** risk profile for BSE Sensex equity nodes.
+          The SENSEX node registers a <strong>${isBullish ? "positive structural hold" : "consolidation pull"}</strong> today. Rebalancing of mega-cap baskets like HDFC Bank and Reliance on the Bombay Stock Exchange keeps daily valuations tightly matched to global standards. Sectoral rotation keeps index margins balanced with normal tracking grids. Meanwhile, <strong>India VIX volatility levels are at ${vix.price.toFixed(2)}</strong>, maintaining a <strong>${vixStatus.split(" // ")[0]}</strong> risk profile for BSE Sensex equity nodes.
         </p>
       </div>
 
@@ -881,7 +1192,7 @@ async function generateUSReport(usIndices, usIndexMap) {
   
   const sp500 = usIndexMap["^GSPC"] || { price: 5321.4, change: 15.2, changePct: 0.28, open: 5310.20, high: 5332.10, low: 5298.50, prevClose: 5306.20 };
   const isBullish = sp500.changePct >= 0;
-  const marketTrend = isBullish ? "🔴 BULLISH" : "🔵 BEARISH";
+  const marketTrend = isBullish ? "🟢 BULLISH" : "🔴 BEARISH";
   
   const instNet = -320.50 + sp500.changePct * 800;
   const retailNet = 150.20 + sp500.changePct * 250;
