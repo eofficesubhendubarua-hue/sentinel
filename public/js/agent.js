@@ -5,6 +5,8 @@
 
 let currentImageBase64 = null;
 let currentImageMime = null;
+let chatHistory = [];
+const MAX_CHAT_TURNS = 10;
 
 const PROVIDERS = {
     gemini: {
@@ -149,20 +151,40 @@ function saveAPIKeys() {
 function handleImageUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
+    if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(file.type)) {
+        addMessage("ai", "⚠️ Only PNG, JPEG, WebP, or GIF images are supported.");
+        event.target.value = "";
+        return;
+    }
+    if (file.size > 6 * 1024 * 1024) {
+        addMessage("ai", "⚠️ Image exceeds 6 MB limit. Please choose a smaller image.");
+        event.target.value = "";
+        return;
+    }
 
     const reader = new FileReader();
     reader.onload = function(e) {
-        const base64Data = e.target.result.split(',')[1];
+        const resultStr = String(e.target.result || "");
+        if (!resultStr.startsWith("data:image/")) return;
+        const base64Data = resultStr.split(',')[1];
         currentImageBase64 = base64Data;
         currentImageMime = file.type;
 
         const previewArea = document.getElementById("image-preview-area");
-        previewArea.innerHTML = `
-            <div class="image-preview">
-                <img src="${e.target.result}">
-                <button class="remove-img" onclick="removeImage()">✕</button>
-            </div>
-        `;
+        previewArea.innerHTML = "";
+        const wrap = document.createElement("div");
+        wrap.className = "image-preview";
+        const img = document.createElement("img");
+        img.src = resultStr;
+        img.alt = "Attached image preview";
+        const rm = document.createElement("button");
+        rm.className = "remove-img";
+        rm.type = "button";
+        rm.textContent = "✕";
+        rm.addEventListener("click", removeImage);
+        wrap.appendChild(img);
+        wrap.appendChild(rm);
+        previewArea.appendChild(wrap);
     };
     reader.readAsDataURL(file);
 }
@@ -196,39 +218,78 @@ function escapeHtmlText(str) {
 }
 
 function formatMarkdown(text) {
-    let formatted = escapeHtmlText(text);
-    
-    // Multi-line code blocks
-    formatted = formatted.replace(/```(?:[a-zA-Z0-9]+)?\n([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
-    
-    // Inline code blocks
+    const codeBlocks = [];
+    // Extract fenced code blocks before escaping/line-break conversion so formatting stays intact
+    const withPlaceholders = String(text ?? "").replace(/```(?:[a-zA-Z0-9_+-]+)?\n?([\s\S]*?)```/g, (_, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push(`<pre><code>${escapeHtmlText(code.replace(/\n$/, ""))}</code></pre>`);
+        return `@@CODEBLOCK_${idx}@@`;
+    });
+
+    let formatted = escapeHtmlText(withPlaceholders);
+
+    // Inline code
     formatted = formatted.replace(/`([^`\n]+)`/g, '<code>$1</code>');
-    
-    // Bold
+
+    // Safe clickable https/http markdown links
+    formatted = formatted.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--primary,#00f0ff);text-decoration:underline">$1</a>');
+
+    // Headings & Bold / Italic
+    formatted = formatted.replace(/^###\s+(.+)$/gm, '<strong style="color:var(--primary,#00f0ff)">$1</strong>');
     formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-    
-    // Italic
-    formatted = formatted.replace(/\*(.*?)\*/g, '<em>$1</em>');
-    
+    formatted = formatted.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>');
+
+    // Bullet lists
+    formatted = formatted.replace(/^\s*[-*]\s+(.+)$/gm, '• $1');
+
     // Line breaks
     formatted = formatted.replace(/\n/g, '<br>');
-    
+
+    // Restore code blocks cleanly
+    codeBlocks.forEach((html, i) => {
+        formatted = formatted.replace(`@@CODEBLOCK_${i}@@`, html);
+    });
+
     return formatted;
+}
+
+function clearAIChat() {
+    chatHistory = [];
+    const messagesDiv = document.getElementById("chat-messages");
+    if (messagesDiv) {
+        messagesDiv.innerHTML = `<div class="message ai">Conversation cleared. Ask me anything about today's live intelligence feeds, Market Mood, stocks, ETFs, or mutual funds!</div>`;
+    }
 }
 
 function addMessage(role, text, imageSrc = null) {
     const messagesDiv = document.getElementById("chat-messages");
     const msgDiv = document.createElement("div");
     msgDiv.className = `message ${role}`;
-    
+
     msgDiv.innerHTML = formatMarkdown(text);
-    
-    if (imageSrc) {
+
+    if (imageSrc && imageSrc.startsWith("data:image/")) {
         const img = document.createElement("img");
         img.src = imageSrc;
+        img.alt = "Uploaded image";
         msgDiv.appendChild(img);
     }
-    
+
+    if (role === "ai" && text && !text.startsWith("❌") && !text.startsWith("⚠️") && !text.startsWith("⏱️")) {
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.textContent = "Copy";
+        copyBtn.title = "Copy response";
+        copyBtn.style.cssText = "display:block;margin-top:6px;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.3);color:var(--primary,#00f0ff);font-size:10px;padding:2px 8px;border-radius:3px;cursor:pointer;";
+        copyBtn.addEventListener("click", () => {
+            navigator.clipboard?.writeText(text).then(() => {
+                copyBtn.textContent = "Copied!";
+                setTimeout(() => { copyBtn.textContent = "Copy"; }, 1500);
+            }).catch(() => {});
+        });
+        msgDiv.appendChild(copyBtn);
+    }
+
     messagesDiv.appendChild(msgDiv);
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
 }
@@ -257,20 +318,47 @@ function hideTyping() {
 // ─── API CALL ROUTER ──────────────────────────────────────
 
 function buildSystemContext() {
-    if (!window.briefingData) return "You are Sentinel AI, an advanced analyst.";
-    
-    let context = "You are Sentinel AI, a highly advanced intelligence analyst embedded in a dashboard. You must be extremely concise, sharp, and accurate.\n\n";
-    context += "CURRENT DASHBOARD HEADLINES (Use as context if asked for news):\n";
-    
-    const cats = Object.values(window.briefingData.categories).slice(0, 5);
-    for (const cat of cats) {
-        context += `\n[${cat.name}]\n`;
-        const topArticles = cat.articles.slice(0, 5);
-        for (const article of topArticles) {
-            context += `- ${article.title} (${article.source})\n`;
+    let context = "You are Sentinel AI, a senior multi-discipline news, OSINT, cybersecurity, and quantitative equity research analyst embedded in the SENTINEL dashboard. Be concise, accurate, factual, and cite dashboard figures when relevant. Never give personalized financial advice.\n\n";
+
+    if (window.briefingData && window.briefingData.categories) {
+        context += `LATEST BRIEFING: ${window.briefingData.meta?.date || ""} ${window.briefingData.meta?.time || ""} (${window.briefingData.meta?.totalArticles || 0} articles across ${window.briefingData.meta?.totalCategories || 0} categories)\n`;
+        const cats = Object.values(window.briefingData.categories).slice(0, 6);
+        for (const cat of cats) {
+            context += `\n[${cat.name}]\n`;
+            for (const article of (cat.articles || []).slice(0, 4)) {
+                context += `- ${article.title} (${article.source})\n`;
+            }
         }
     }
+
+    if (window.sentinelMarketSummary) {
+        context += `\nLIVE QUANT TELEMETRY:\n${window.sentinelMarketSummary}\n`;
+    }
     return context;
+}
+
+// Preload compact live Market Mood summary for AI context (zero blocking)
+(async function preloadQuantContext() {
+    try {
+        const p = window.location.pathname;
+        const base = p.startsWith('/sentinel') ? '/sentinel/' : p.substring(0, p.lastIndexOf('/') + 1);
+        const res = await fetch(`${base}api/v1/market-summary.json`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const ms = await res.json();
+        const m = ms.mood || {};
+        const topG = (ms.topGainers || []).slice(0, 5).map(x => `${x.s}(${x.d1 >= 0 ? '+' : ''}${x.d1}%)`).join(', ');
+        const topL = (ms.topLosers || []).slice(0, 5).map(x => `${x.s}(${x.d1}%)`).join(', ');
+        const topQ = (ms.topQuantScore || []).slice(0, 5).map(x => `${x.s}(Score ${x.sc})`).join(', ');
+        window.sentinelMarketSummary = `Market Mood: ${m.score}/100 (${m.label}) | VIX: ${m.vix} | Nifty: ${m.nifty} (${m.nifty1d >= 0 ? '+' : ''}${m.nifty1d}%) | Adv/Dec: ${m.adv}/${m.dec} | >50DMA: ${m.pctAbove50}% | >200DMA: ${m.pctAbove200}%\nTop Gainers: ${topG}\nTop Losers: ${topL}\nTop Quant Score: ${topQ}`;
+    } catch (_) {}
+})();
+
+function pushHistory(role, text) {
+    if (!text) return;
+    chatHistory.push({ role, text: String(text).slice(0, 2000) });
+    if (chatHistory.length > MAX_CHAT_TURNS * 2) {
+        chatHistory = chatHistory.slice(-MAX_CHAT_TURNS * 2);
+    }
 }
 
 async function sendAIMessage() {
@@ -332,16 +420,19 @@ async function sendAIMessage() {
 
 // ─── GEMINI SPECIFIC ──────────────────────────────────────
 async function fetchGemini(apiKey, modelName, text, imgB64, imgMime) {
-    const contents = [];
+    const contents = chatHistory.slice(-10).map(h => ({
+        role: h.role === "ai" ? "model" : "user",
+        parts: [{ text: h.text }]
+    }));
     const parts = [];
-    
+
     if (text) parts.push({ text: text });
     if (imgB64) {
         parts.push({
             inline_data: { mime_type: imgMime, data: imgB64 }
         });
     }
-    
+
     contents.push({ role: "user", parts: parts });
 
     let requestBody = {};
@@ -379,19 +470,26 @@ async function fetchGemini(apiKey, modelName, text, imgB64, imgMime) {
     }
 
     const aiText = data.candidates[0]?.content?.parts[0]?.text || "I have no response.";
+    pushHistory("user", text);
+    pushHistory("ai", aiText);
     addMessage("ai", aiText);
 }
 
 // ─── OPENAI COMPATIBLE (GROQ / OPENROUTER) ────────────────
 async function fetchOpenAICompatible(provider, apiKey, modelName, text) {
+    const historyMsgs = chatHistory.slice(-10).map(h => ({
+        role: h.role === "ai" ? "assistant" : "user",
+        content: h.text
+    }));
     const requestBody = {
         model: modelName,
         messages: [
             { role: "system", content: buildSystemContext() },
+            ...historyMsgs,
             { role: "user", content: text }
         ],
         temperature: 0.2,
-        max_tokens: 1000
+        max_tokens: 1200
     };
 
     const headers = {
@@ -421,6 +519,8 @@ async function fetchOpenAICompatible(provider, apiKey, modelName, text) {
     }
 
     const aiText = data.choices[0]?.message?.content || "I have no response.";
+    pushHistory("user", text);
+    pushHistory("ai", aiText);
     addMessage("ai", aiText);
 }
 
