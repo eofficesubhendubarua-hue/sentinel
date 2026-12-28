@@ -102,22 +102,6 @@ document.addEventListener("keydown", (e) => {
     document.getElementById("searchInput")?.focus();
   }
   if (e.key === "Escape") {
-    const settingsModal = document.getElementById("ai-settings-modal");
-    const chartModal = document.getElementById("chart-modal");
-    const chatPanel = document.getElementById("ai-chat-panel");
-    if (settingsModal && settingsModal.classList.contains("active")) {
-      settingsModal.classList.remove("active");
-      return;
-    }
-    if (chartModal && chartModal.style.display && chartModal.style.display !== "none") {
-      if (typeof closeChartModal === "function") closeChartModal();
-      else chartModal.style.display = "none";
-      return;
-    }
-    if (chatPanel && chatPanel.classList.contains("active")) {
-      chatPanel.classList.remove("active");
-      return;
-    }
     const input = document.getElementById("searchInput");
     if (input) {
       input.value = "";
@@ -223,12 +207,8 @@ function initNeuralNet() {
     height = canvas.height = window.innerHeight;
   });
 
-  // Drawing physics loop (paused automatically when tab is hidden to save battery/CPU)
+  // Drawing physics loop
   function animate() {
-    if (document.hidden) {
-      requestAnimationFrame(animate);
-      return;
-    }
     ctx.clearRect(0, 0, width, height);
 
     // Update and draw particles
@@ -655,14 +635,7 @@ function addConsoleLog(text, type = "info") {
   
   const d = new Date();
   const timeStr = d.toTimeString().split(" ")[0];
-  const timeSpan = document.createElement("span");
-  timeSpan.className = "console-time";
-  timeSpan.textContent = `[${timeStr}]`;
-  const textSpan = document.createElement("span");
-  textSpan.className = "console-text";
-  textSpan.textContent = ` ${String(text ?? "")}`;
-  line.appendChild(timeSpan);
-  line.appendChild(textSpan);
+  line.innerHTML = `<span class="console-time">[${timeStr}]</span> <span class="console-text">${text}</span>`;
   
   consoleLog.appendChild(line);
   consoleLog.scrollTop = consoleLog.scrollHeight;

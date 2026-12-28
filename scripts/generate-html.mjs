@@ -59,19 +59,6 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-function safeUrl(str) {
-  if (!str) return "#";
-  try {
-    const parsed = new URL(str);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return escapeHtml(str);
-    }
-  } catch {
-    return "#";
-  }
-  return "#";
-}
-
 function getTruthScore(title) {
   let hash = 0;
   for (let i = 0; i < title.length; i++) {
@@ -134,7 +121,7 @@ function generateHTML(briefing, buildTime) {
                 <article class="news-card" data-category="${id}">
                     <div class="card-image-wrapper">
                         <div class="card-hud-crosshair"></div>
-                        <img class="card-image" src="${safeUrl(article.image || '')}" alt="${escapeHtml(article.title)}" loading="lazy" decoding="async" onerror="this.style.display='none'">
+                        <img class="card-image" src="${escapeHtml(article.image || '')}" alt="${escapeHtml(article.title)}" loading="lazy">
                     </div>
                     <div class="card-body">
                         <div class="card-source">
@@ -142,15 +129,15 @@ function generateHTML(briefing, buildTime) {
                             <span class="card-time">${formatPubDate(article.pubDate)}</span>
                         </div>
                         <h3 class="card-title">
-                            <a href="${safeUrl(article.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(article.title)}</a>
+                            <a href="${escapeHtml(article.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(article.title)}</a>
                         </h3>
                         <p class="card-desc">${escapeHtml(article.description)}</p>
                         <div class="card-verifiability">
-                            <span class="verifiability-badge">📡 RSS Verified</span>
-                            <span class="verifiability-hash">ID: ${getVerificationHash(article.title)}</span>
+                            <span class="verifiability-badge">🤖 Truth: ${getTruthScore(article.title)}%</span>
+                            <span class="verifiability-hash">Block: ${getVerificationHash(article.title)}</span>
                         </div>
                         <div class="card-footer">
-                            <a href="${safeUrl(article.link)}" target="_blank" rel="noopener noreferrer" class="read-more">
+                            <a href="${escapeHtml(article.link)}" target="_blank" rel="noopener noreferrer" class="read-more">
                                 Read Full →
                             </a>
                         </div>
@@ -1039,18 +1026,9 @@ function generateHTML(briefing, buildTime) {
     <meta http-equiv="expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SENTINEL QUANTUM DAILY — ${meta.date} (2045 Edition)</title>
-    <meta name="description" content="Automated intelligence briefing covering world news, cybersecurity, AI, markets, OSINT, UPSC, Mutual Funds SIP Lab, and institutional Risk & Stress Desk. Updated automatically 24x7.">
+    <meta name="description" content="Automated intelligence briefing covering world news, cybersecurity, AI, markets, OSINT, and more. Updated daily at 8 AM and 10 PM IST.">
     <meta name="robots" content="index, follow">
-    <meta name="theme-color" content="#03070c">
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="SENTINEL Quantum Daily — Intelligence & Quant Terminal">
-    <meta property="og:description" content="Free-forever automated intelligence news, live TradingView screener, Indian Mutual Funds SIP Lab, and portfolio risk & stress-test engine.">
-    <meta property="og:url" content="https://eofficesubhendubarua-hue.github.io/sentinel/">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="manifest" href="manifest.json">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📡</text></svg>">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"SENTINEL Quantum Daily","applicationCategory":"FinanceApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://eofficesubhendubarua-hue.github.io/sentinel/"}</script>
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://s3.tradingview.com https://*.tradingview.com https://cdn.jsdelivr.net; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://text.pollinations.ai https://*.googleapis.com https://*.firebaseio.com https://query1.finance.yahoo.com https://query2.finance.yahoo.com https://api.mfapi.in https://*.netlify.app https://*.vercel.app https://*.tradingview.com wss://*.tradingview.com https://cdn.jsdelivr.net https://*.getaj.net https://*.akamaized.net https://*.amagi.tv https://*.cloudfront.net https://*.wurl.com https://*.sofast.tv https://*.alkassdigital.net https://*.cbsivideo.com https://*.cdn77.org https://*.rtp.pt; media-src 'self' blob: data: https://*.youtube.com https://*.getaj.net https://*.akamaized.net https://*.amagi.tv https://*.cloudfront.net https://*.wurl.com https://*.sofast.tv https://*.alkassdigital.net https://*.cbsivideo.com https://*.cdn77.org https://*.rtp.pt; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src * data:; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://*.tradingview.com https://*.youtube.com; base-uri 'self'; form-action 'self';">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1342,10 +1320,9 @@ function generateHTML(briefing, buildTime) {
                 <!-- Populated by JS -->
             </select>
             <div class="chat-header-actions">
-                <button onclick="openAISettings()" title="API Keys" aria-label="Configure AI API Keys">🔑</button>
-                <button onclick="clearAIChat()" title="Clear Chat" aria-label="Clear conversation">🧹</button>
-                <button id="chat-logout-btn" onclick="signOut()" title="Sign Out" aria-label="Sign out" style="display: none;">↪</button>
-                <button onclick="toggleAIChat()" title="Close" aria-label="Close AI chat">✕</button>
+                <button onclick="openAISettings()" title="API Keys">🔑</button>
+                <button id="chat-logout-btn" onclick="signOut()" title="Sign Out" style="display: none;">↪</button>
+                <button onclick="toggleAIChat()" title="Close">✕</button>
             </div>
         </div>
         
@@ -2048,19 +2025,12 @@ function generateHTML(briefing, buildTime) {
 
     <script src="js/lightweight-charts.js"></script>
     <script src="js/auth.js?v=${Date.now()}"></script>
-    <script src="js/app.js?v=${buildTime || Date.now()}"></script>
+    <script src="js/app.js"></script>
     <script src="js/agent.js?v=${Date.now()}"></script>
     <script src="js/simulator.js?v=${Date.now()}"></script>
     <script src="js/realtime-market.js?v=${Date.now()}"></script>
     <script src="js/terminal-pro.js?v=${Date.now()}"></script>
     <script src="js/live-broadcaster.js?v=${Date.now()}"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
-        });
-      }
-    </script>
 
     <!-- Smart HUD Scroll Navigator -->
     <style>
@@ -2331,11 +2301,6 @@ function main() {
   const buildTime = Date.now();
   writeFileSync(join(PUBLIC_DIR, "data", "build-time.json"), JSON.stringify({ timestamp: buildTime }));
   console.log("✅ Generated: public/data/build-time.json");
-
-  // Publish MCP-ready static REST API v1 briefing endpoint
-  mkdirSync(join(PUBLIC_DIR, "api", "v1"), { recursive: true });
-  writeFileSync(join(PUBLIC_DIR, "api", "v1", "briefing.json"), JSON.stringify(briefing));
-  console.log("✅ Generated: public/api/v1/briefing.json");
 
   // Generate HTML
   const html = generateHTML(briefing, buildTime);

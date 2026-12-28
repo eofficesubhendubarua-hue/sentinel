@@ -44,7 +44,6 @@
     hmPeriod: "d1",
     hmMarket: "IN",
     selectedSym: "^NSEI",
-    compareSym: "",
     liveAsset: null, // dynamically loaded Yahoo 1Y chart asset
     tvExchangeOverride: "",
     dossierChart: null,
@@ -905,18 +904,8 @@
       </div>
 
       <div class="tp-card" style="margin-bottom:14px">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-          <h4 class="tp-card-title" style="margin:0">📈 1-YEAR PRICE ACTION — ${esc(a.n)}</h4>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <span style="font-size:10px;color:#8b949e">Compare vs:</span>
-            <select id="tp-compare-select" class="tp-select" style="padding:4px 8px;font-size:11px">
-              <option value="">None (Price View)</option>
-              ${STATE.data.assets.filter((x) => x.s !== a.s).map((x) => `<option value="${esc(x.s)}" ${STATE.compareSym === x.s ? "selected" : ""}>${esc(x.s)} (${esc(x.t)})</option>`).join("")}
-            </select>
-          </div>
-        </div>
+        <h4 class="tp-card-title">📈 1-YEAR PRICE ACTION — ${esc(a.n)}</h4>
         <div id="tp-dossier-chart" class="tp-chart-box"></div>
-        <div id="tp-compare-stats" style="margin-top:8px"></div>
         <div style="margin-top:12px">
           <div style="display:flex;justify-content:space-between;font-size:11px;color:#8b949e;font-family:var(--font-terminal)">
             <span>52W LOW: ${curSym}${fmtNum(a.l52)}</span><span>POSITION: ${rangePct.toFixed(0)}%</span><span>52W HIGH: ${curSym}${fmtNum(a.h52)}</span>
@@ -1016,16 +1005,7 @@
       switchTab("risk");
     });
 
-    document.getElementById("tp-compare-select")?.addEventListener("change", (e) => {
-      STATE.compareSym = e.target.value;
-      renderDossier();
-    });
-    const compAsset = STATE.compareSym ? STATE.data.assets.find((x) => x.s === STATE.compareSym) : null;
-    if (compAsset) {
-      drawCompareChart("tp-dossier-chart", a, compAsset);
-    } else {
-      drawLineChart("tp-dossier-chart", (a.dt || []).map((t, i) => ({ time: t, value: a.cl[i] })).filter((p) => p.value > 0), "dossierChart");
-    }
+    drawLineChart("tp-dossier-chart", (a.dt || []).map((t, i) => ({ time: t, value: a.cl[i] })).filter((p) => p.value > 0), "dossierChart");
 
     // Mount official free TradingView Technical Gauge, Profile & Financials widgets
     mountTradingViewWidget(document.getElementById("tp-tv-tech"), "https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js", {
@@ -1266,66 +1246,6 @@
     box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:100%"><path d="${dPath}" fill="none" stroke="${vals[vals.length - 1] >= vals[0] ? "#00e676" : "#ff5252"}" stroke-width="2.2"/></svg>`;
   }
 
-  function drawCompareChart(elId, a, b) {
-    const box = document.getElementById(elId);
-    const statsEl = document.getElementById("tp-compare-stats");
-    if (!box) return;
-    if (STATE.dossierChart) { try { STATE.dossierChart.remove(); } catch (_) {} STATE.dossierChart = null; }
-    const mapA = {}, mapB = {};
-    (a.dt || []).forEach((d, i) => { mapA[d] = a.cl[i]; });
-    (b.dt || []).forEach((d, i) => { mapB[d] = b.cl[i]; });
-    const dates = Object.keys(mapA).filter((d) => mapB[d] > 0 && mapA[d] > 0).sort();
-    if (dates.length < 10) {
-      box.innerHTML = `<div class="tp-empty">Not enough overlapping dates to compare ${esc(a.s)} vs ${esc(b.s)}.</div>`;
-      return;
-    }
-    const baseA = mapA[dates[0]], baseB = mapB[dates[0]];
-    const normA = dates.map((d) => ({ time: d, value: +((mapA[d] / baseA) * 100).toFixed(2) }));
-    const normB = dates.map((d) => ({ time: d, value: +((mapB[d] / baseB) * 100).toFixed(2) }));
-    const rA = [], rB = [];
-    for (let i = 1; i < dates.length; i++) {
-      rA.push(Math.log(mapA[dates[i]] / mapA[dates[i - 1]]));
-      rB.push(Math.log(mapB[dates[i]] / mapB[dates[i - 1]]));
-    }
-    const mA = rA.reduce((s, v) => s + v, 0) / rA.length, mB = rB.reduce((s, v) => s + v, 0) / rB.length;
-    let c = 0, vA = 0, vB = 0;
-    for (let i = 0; i < rA.length; i++) { c += (rA[i] - mA) * (rB[i] - mB); vA += (rA[i] - mA) ** 2; vB += (rB[i] - mB) ** 2; }
-    const corr = vA > 0 && vB > 0 ? c / Math.sqrt(vA * vB) : 0;
-    const retA = normA[normA.length - 1].value - 100;
-    const retB = normB[normB.length - 1].value - 100;
-    const spread = retA - retB;
-    if (statsEl) {
-      statsEl.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:14px;font-family:var(--font-terminal);font-size:11px;padding:7px 10px;background:rgba(0,240,255,0.06);border-radius:4px">
-        <span style="color:#00f0ff">● ${esc(a.s)}: <strong>${fmtPct(retA, 1)}</strong></span>
-        <span style="color:#ffb703">● ${esc(b.s)}: <strong>${fmtPct(retB, 1)}</strong></span>
-        <span>Outperformance: <strong class="${clsPct(spread)}">${fmtPct(spread, 1)}</strong></span>
-        <span>Correlation: <strong style="color:#fff">${corr.toFixed(2)}</strong> (${dates.length} overlapping days)</span>
-      </div>`;
-    }
-    if (typeof window.LightweightCharts !== "undefined" && window.LightweightCharts.createChart) {
-      try {
-        box.innerHTML = "";
-        const chart = window.LightweightCharts.createChart(box, {
-          width: box.clientWidth || 720, height: box.clientHeight || 310,
-          layout: { background: { color: "#02060d" }, textColor: "#94a3b8" },
-          grid: { vertLines: { color: "rgba(0,240,255,0.06)" }, horzLines: { color: "rgba(0,240,255,0.06)" } },
-          rightPriceScale: { borderColor: "rgba(0,240,255,0.18)" }, timeScale: { borderColor: "rgba(0,240,255,0.18)" },
-        });
-        const sA = chart.addSeries ? chart.addSeries(window.LightweightCharts.LineSeries, { color: "#00f0ff", lineWidth: 2, title: a.s }) : chart.addLineSeries({ color: "#00f0ff", lineWidth: 2 });
-        const sB = chart.addSeries ? chart.addSeries(window.LightweightCharts.LineSeries, { color: "#ffb703", lineWidth: 2, title: b.s }) : chart.addLineSeries({ color: "#ffb703", lineWidth: 2 });
-        sA.setData(normA); sB.setData(normB);
-        chart.timeScale().fitContent();
-        STATE.dossierChart = chart;
-        return;
-      } catch (_) {}
-    }
-    const allV = [...normA.map((p) => p.value), ...normB.map((p) => p.value)];
-    const min = Math.min(...allV), max = Math.max(...allV), span = max - min || 1;
-    const w = 720, h = 240, pad = 20;
-    const mkPath = (arr) => arr.map((p, i) => `${i === 0 ? "M" : "L"}${(pad + (i / (arr.length - 1)) * (w - pad * 2)).toFixed(1)},${(pad + (1 - (p.value - min) / span) * (h - pad * 2)).toFixed(1)}`).join(" ");
-    box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:100%"><path d="${mkPath(normA)}" fill="none" stroke="#00f0ff" stroke-width="2"/><path d="${mkPath(normB)}" fill="none" stroke="#ffb703" stroke-width="2"/></svg>`;
-  }
-
   // ─── TAB 6: Aladdin-Inspired Risk & Stress Desk ──────────
 
   function computePortfolioMetrics() {
@@ -1383,49 +1303,10 @@
     pRets.forEach((r) => { eq *= Math.exp(r); if (eq > peak) peak = eq; const dd = ((eq - peak) / peak) * 100; if (dd < mdd) mdd = dd; });
 
     const bm = bRets.reduce((s, v) => s + v, 0) / bRets.length;
-    const bAnnRet = bm * 252 * 100;
     let cov = 0, bv = 0, pv = 0;
     for (let i = 0; i < pRets.length; i++) { cov += (pRets[i] - meanDaily) * (bRets[i] - bm); bv += (bRets[i] - bm) ** 2; pv += (pRets[i] - meanDaily) ** 2; }
     const beta = bv > 0 ? cov / bv : 1;
     const r2 = bv > 0 && pv > 0 ? (cov ** 2) / (bv * pv) : 0;
-    // Jensen's Alpha & Information Ratio (AMC Institutional Attribution)
-    const alpha = annRet - (rf + beta * (bAnnRet - rf));
-    const activeRets = pRets.map((r, i) => r - bRets[i]);
-    const actMean = activeRets.reduce((s, v) => s + v, 0) / activeRets.length;
-    const te = Math.sqrt(activeRets.reduce((s, v) => s + (v - actMean) ** 2, 0) / (activeRets.length - 1)) * Math.sqrt(252) * 100;
-    const infoRatio = te > 0 ? (annRet - bAnnRet) / te : 0;
-
-    // Diversification Ratio = Weighted Avg Individual Vol / Portfolio Vol
-    const wAvgVol = active.reduce((s, h, idx) => {
-      const ri = holdingRets[idx];
-      const mi = ri.reduce((a, v) => a + v, 0) / ri.length;
-      const vi = Math.sqrt(ri.reduce((a, v) => a + (v - mi) ** 2, 0) / Math.max(1, ri.length - 1)) * Math.sqrt(252) * 100;
-      h.indVol = vi;
-      return s + h.nw * vi;
-    }, 0);
-    const divRatio = annVol > 0 ? wAvgVol / annVol : 1;
-
-    // Marginal / Component Risk Contribution (% of Portfolio Volatility driven by each holding)
-    let rawCRSum = 0;
-    active.forEach((h, idx) => {
-      const ri = holdingRets[idx];
-      const mi = ri.reduce((a, v) => a + v, 0) / ri.length;
-      let covIP = 0;
-      for (let k = 0; k < pRets.length; k++) covIP += (ri[k] - mi) * (pRets[k] - meanDaily);
-      covIP /= Math.max(1, pRets.length - 1);
-      h.rawCR = stdDaily > 0 ? h.nw * (covIP / stdDaily) * Math.sqrt(252) * 100 : 0;
-      rawCRSum += h.rawCR;
-    });
-    active.forEach((h) => { h.riskShare = rawCRSum > 0 ? (h.rawCR / rawCRSum) * 100 : h.nw * 100; });
-
-    // Sector Concentration Analysis
-    const sectorTotals = {};
-    active.forEach((h) => {
-      const sec = h.asset.sec || "Diversified";
-      sectorTotals[sec] = (sectorTotals[sec] || 0) + h.nw * 100;
-    });
-    const sectors = Object.entries(sectorTotals).sort((x, y) => y[1] - x[1]);
-    const topSector = sectors[0] || ["—", 0];
 
     const corrHoldings = active.slice(0, 8);
     const corrMatrix = corrHoldings.map((_, i) => corrHoldings.map((__, j) => {
@@ -1448,7 +1329,7 @@
       { name: "Safe-Haven Flight", desc: "Equities -8%, Gold/Silver +6%, Crypto -12%", pct: active.reduce((s, h) => s + h.nw * (isGold(h.s) ? 6 : isCrypto(h.s) ? -12 : -8), 0), color: "#9d4edd" },
       { name: "Risk-On Bull Surge (+12%)", desc: "Broad liquidity & earnings expansion rally", pct: 12 * Math.max(0.5, beta), color: "#00e676" },
     ];
-    return { active, totalW, benchSym, samples: pRets.length, annRet, annVol, sharpe, sortino, beta, r2, alpha, te, infoRatio, divRatio, sectors, topSector, mdd, var95_1d, var99_1d, cvar95_1d, var95_1m, corrHoldings, corrMatrix, stress };
+    return { active, totalW, benchSym, samples: pRets.length, annRet, annVol, sharpe, sortino, beta, r2, mdd, var95_1d, var99_1d, cvar95_1d, var95_1m, corrHoldings, corrMatrix, stress };
   }
 
   function corrColor(c) {
@@ -1465,9 +1346,7 @@
     panel.innerHTML = `
       <div class="tp-chip-row">
         ${Object.entries(DEFAULT_PORTFOLIOS).map(([k, p]) => `<button class="tp-chip" data-tp-portpreset="${k}">Preset: ${esc(p.label)}</button>`).join("")}
-        <button class="tp-btn" id="tp-opt-ew" title="Set equal weight across all holdings">⚖️ EQUAL-WEIGHT</button>
-        <button class="tp-btn" id="tp-opt-rp" title="Weight inversely to volatility (Risk-Parity Lite)">🎯 INVERSE-VOL</button>
-        <button class="tp-btn tp-btn-emerald" id="tp-export-risk">⬇ EXPORT RISK CSV</button>
+        <button class="tp-btn tp-btn-emerald" id="tp-export-risk">⬇ EXPORT RISK REPORT (CSV)</button>
       </div>
       <div class="tp-controls">
         <label style="font-size:11px;color:#8b949e">Capital: <input type="number" id="tp-capital" class="tp-input" style="width:125px" min="1000" step="10000" value="${STATE.totalCapital}" /></label>
@@ -1478,14 +1357,10 @@
       </div>
       ${!m || m.error ? `<div class="tp-card tp-empty">${esc(m?.error || "Add at least one holding above to run portfolio risk analytics.")}</div>` : `
         <div class="tp-grid-4">
-          <div class="tp-card"><div class="tp-kpi-label">EST. 1Y RETURN / VOL σ</div><div class="tp-kpi-val ${clsPct(m.annRet)}">${fmtPct(m.annRet, 1)}</div><div class="tp-kpi-sub">Vol σ: <strong style="color:#ffcc00">${fmtNum(m.annVol, 1)}%</strong> · Div Ratio: <strong style="color:#00e676">${fmtNum(m.divRatio, 2)}×</strong></div></div>
+          <div class="tp-card"><div class="tp-kpi-label">EST. 1Y RETURN / VOL σ</div><div class="tp-kpi-val ${clsPct(m.annRet)}">${fmtPct(m.annRet, 1)}</div><div class="tp-kpi-sub">Volatility σ: <strong style="color:#ffcc00">${fmtNum(m.annVol, 1)}%</strong></div></div>
           <div class="tp-card"><div class="tp-kpi-label">SHARPE / SORTINO</div><div class="tp-kpi-val" style="color:${m.sharpe >= 1 ? "#00e676" : m.sharpe >= 0.4 ? "#ffcc00" : "#ff5252"}">${fmtNum(m.sharpe, 2)} / ${fmtNum(m.sortino, 2)}</div><div class="tp-kpi-sub">Rf = ${STATE.riskFreeRate}% · ${m.samples} obs</div></div>
-          <div class="tp-card"><div class="tp-kpi-label">ALPHA (α) / IR vs ${esc(m.benchSym)}</div><div class="tp-kpi-val ${clsPct(m.alpha)}">${fmtPct(m.alpha, 1)} · ${fmtNum(m.infoRatio, 2)}</div><div class="tp-kpi-sub">Beta: <strong>${fmtNum(m.beta, 2)}β</strong> · R²: ${(m.r2 * 100).toFixed(0)}% · MaxDD: <span class="tp-neg">${fmtPct(m.mdd, 1)}</span></div></div>
+          <div class="tp-card"><div class="tp-kpi-label">BETA vs ${esc(m.benchSym)}</div><div class="tp-kpi-val" style="color:#00f0ff">${fmtNum(m.beta, 2)}β</div><div class="tp-kpi-sub">R² = ${(m.r2 * 100).toFixed(0)}% · Max DD: <span class="tp-neg">${fmtPct(m.mdd, 1)}</span></div></div>
           <div class="tp-card"><div class="tp-kpi-label">VaR 95% (1D / 1M)</div><div class="tp-kpi-val tp-neg">-${fmtNum(m.var95_1d, 2)}% / -${fmtNum(m.var95_1m, 1)}%</div><div class="tp-kpi-sub">1M Loss: <strong>${fmtMoney(STATE.totalCapital * (m.var95_1m / 100), STATE.currency)}</strong> · CVaR: -${fmtNum(m.cvar95_1d, 2)}%</div></div>
-        </div>
-        <div class="tp-card" style="margin-bottom:14px">
-          <h4 class="tp-card-title">🏭 SECTOR CONCENTRATION RISK ${m.topSector[1] > 35 ? `<span style="color:#ff5252;margin-left:8px">⚠️ HIGH CONCENTRATION: ${esc(m.topSector[0])} (${m.topSector[1].toFixed(1)}%)</span>` : `<span style="color:#00e676;margin-left:8px">✓ WELL DIVERSIFIED</span>`}</h4>
-          ${m.sectors.map(([sec, pct]) => `<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between;font-size:11px;font-family:var(--font-terminal)"><span>${esc(sec)}</span><strong style="color:${pct > 35 ? "#ff5252" : "#00f0ff"}">${pct.toFixed(1)}%</strong></div><div class="tp-bar-track" style="height:7px"><div style="height:100%;width:${Math.min(100, pct).toFixed(1)}%;background:${pct > 35 ? "linear-gradient(90deg,#ff9800,#ff3b30)" : "linear-gradient(90deg,#00b0ff,#00f0ff)"}"></div></div></div>`).join("")}
         </div>
         <div class="tp-card" style="margin-bottom:14px">
           <h4 class="tp-card-title">🚨 MACRO STRESS-TEST SCENARIOS</h4>
@@ -1497,8 +1372,8 @@
             <div class="tp-corr-wrap"><table class="tp-corr-table"><thead><tr><th></th>${m.corrHoldings.map((h) => `<th>${esc(h.s.replace(".NS", "").replace(".BO", ""))}</th>`).join("")}</tr></thead><tbody>${m.corrHoldings.map((h, i) => `<tr><th style="text-align:left">${esc(h.s.replace(".NS", "").replace(".BO", ""))}</th>${m.corrMatrix[i].map((c) => `<td style="background:${corrColor(c)};color:#fff">${c.toFixed(2)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
           </div>
           <div class="tp-card">
-            <h4 class="tp-card-title">💼 HOLDINGS, WEIGHT & RISK CONTRIBUTION %</h4>
-            ${m.active.map((h, idx) => `<div class="tp-holding-row"><span style="min-width:105px;font-family:var(--font-cyber);font-size:11px;font-weight:700;cursor:pointer;color:#00f0ff" data-tp-open="${esc(h.s)}">${esc(h.s)}</span><input type="number" class="tp-input" data-tp-weight="${esc(h.s)}" min="1" max="100" value="${h.w}" style="width:62px" /><span style="font-size:11px;color:#8b949e;min-width:46px">${(h.nw * 100).toFixed(1)}%</span><span style="font-size:10px;color:${h.riskShare > h.nw * 125 ? "#ff5252" : "#00e676"};min-width:74px" title="Share of total portfolio volatility">Risk: ${h.riskShare.toFixed(1)}%</span><span style="font-size:11px;color:#cbd5e1;flex:1">${fmtMoney(STATE.totalCapital * h.nw, STATE.currency)}</span><button class="tp-btn tp-btn-danger" data-tp-del="${idx}" style="padding:4px 8px">✕</button></div>`).join("")}
+            <h4 class="tp-card-title">💼 EDITABLE PORTFOLIO WEIGHTS (AUTO-SAVED LOCALLY)</h4>
+            ${m.active.map((h, idx) => `<div class="tp-holding-row"><span style="min-width:110px;font-family:var(--font-cyber);font-size:11px;font-weight:700;cursor:pointer;color:#00f0ff" data-tp-open="${esc(h.s)}">${esc(h.s)}</span><input type="number" class="tp-input" data-tp-weight="${esc(h.s)}" min="1" max="100" value="${h.w}" style="width:68px" /><span style="font-size:11px;color:#8b949e;min-width:52px">${(h.nw * 100).toFixed(1)}%</span><span style="font-size:11px;color:#cbd5e1;flex:1">${fmtMoney(STATE.totalCapital * h.nw, STATE.currency)}</span><button class="tp-btn tp-btn-danger" data-tp-del="${idx}" style="padding:4px 8px">✕</button></div>`).join("")}
           </div>
         </div>
       `}
@@ -1514,19 +1389,6 @@
         savePortfolio(); renderRiskDesk();
       })
     );
-    document.getElementById("tp-opt-ew")?.addEventListener("click", () => {
-      if (STATE.portfolio.length === 0) return;
-      const eq = Math.round(100 / STATE.portfolio.length);
-      STATE.portfolio = STATE.portfolio.map((h) => ({ ...h, w: Math.max(1, eq) }));
-      savePortfolio(); renderRiskDesk();
-    });
-    document.getElementById("tp-opt-rp")?.addEventListener("click", () => {
-      if (!m || m.error || !m.active.length) return;
-      const invVols = m.active.map((h) => ({ s: h.s, iv: 1 / Math.max(5, h.indVol || h.asset.vol || 20) }));
-      const sumIV = invVols.reduce((s, x) => s + x.iv, 0);
-      STATE.portfolio = invVols.map((x) => ({ s: x.s, w: Math.max(1, Math.round((x.iv / sumIV) * 100)) }));
-      savePortfolio(); renderRiskDesk();
-    });
     document.getElementById("tp-capital")?.addEventListener("change", (e) => { STATE.totalCapital = Math.max(1000, Number(e.target.value) || 100000); renderRiskDesk(); });
     document.getElementById("tp-currency")?.addEventListener("change", (e) => { STATE.currency = e.target.value; STATE.riskFreeRate = STATE.currency === "INR" ? 6.5 : 4.2; renderRiskDesk(); });
     document.getElementById("tp-rf")?.addEventListener("change", (e) => { STATE.riskFreeRate = Number(e.target.value) || 0; renderRiskDesk(); });
